@@ -1,0 +1,199 @@
+import CoreGraphics
+import Foundation
+@testable import MeeqatCore
+import Testing
+
+@Suite("Repeats, Snooze, Cities, Wallpaper, Night Skies, Updater & Localizations")
+struct RepeatSnoozeCityWallpaperUpdaterTests {
+    @Test func snoozeOptionsOptInAndExactBoundaries() {
+        let minute: Int64 = 60_000
+        let both = SnoozeOptions(superEnabled: true, finalEnabled: true)
+        let now: Int64 = 1_800_000_000_000
+        let end = now + 30 * minute
+        let defaults = SnoozeOptions()
+
+        #expect(defaults.deadline(kind: .superSnooze, nowMs: now, snoozeMinutes: 5, endMs: end) == nil)
+        #expect(defaults.deadline(kind: .finalReminder, nowMs: now, snoozeMinutes: 5, endMs: end) == nil)
+        #expect(defaults.deadline(kind: .standard, nowMs: now, snoozeMinutes: 5, endMs: end) == now + 5 * minute)
+        #expect(both.deadline(kind: .superSnooze, nowMs: now, snoozeMinutes: 15, endMs: end) == nil)
+        #expect(both.deadline(kind: .superSnooze, nowMs: now, snoozeMinutes: 15, endMs: end + 1) == end)
+        #expect(both.deadline(kind: .finalReminder, nowMs: now, snoozeMinutes: 5, endMs: end) == now + 15 * minute)
+        #expect(both.deadline(kind: .finalReminder, nowMs: now + 1, snoozeMinutes: 5, endMs: end) == nil)
+        #expect(both.deadline(kind: .standard, nowMs: now, snoozeMinutes: 5, endMs: now + 5 * minute) == nil)
+    }
+
+    @Test func repeatStateManagerDeliveryQuietGapSnoozeAndAcknowledge() {
+        let mgr = RepeatStateManager()
+        let startMs: Int64 = 1_800_000_000_000
+        let endMs = startMs + 3_600_000
+        let spec = RepeatSpec(key: "alarm/1/\(startMs)", minutes: 2, endMillis: endMs)
+
+        #expect(mgr.onDelivery(spec: spec, expectedDueMillis: nil, nowMillis: startMs))
+        #expect(!mgr.onDelivery(spec: spec, expectedDueMillis: nil, nowMillis: startMs))
+        #expect(mgr.entry(forKey: spec.key)?.dueMillis == startMs + 120_000)
+
+        mgr.ensureQuietGapAfter(spec: spec, ringEndMillis: startMs + 154_100)
+        #expect(mgr.entry(forKey: spec.key)?.dueMillis == startMs + 154_100 + 120_000)
+
+        #expect(mgr.snooze(spec: spec, dueMillis: startMs + 600_000))
+        #expect(mgr.entry(forKey: spec.key)?.snoozed == true)
+
+        mgr.acknowledge(key: spec.key)
+        #expect(mgr.entry(forKey: spec.key) == nil)
+    }
+
+    @Test func offlineCityDatabaseSearchReverseGeocodeAndCoordinateParser() throws {
+        let db = OfflineCityDatabase()
+        let popular = db.topPopularCities(limit: 10)
+        #expect(popular.count == 10)
+
+        let ny = db.searchCities(query: "New York")
+        #expect(ny.contains { $0.name.contains("New York") && $0.countryCode == "US" })
+
+        let makkah = db.searchCities(query: "Mecca")
+        #expect(!makkah.isEmpty)
+
+        let istanbul = db.searchCities(query: "Istanbul")
+        #expect(istanbul.contains { $0.countryCode == "TR" })
+
+        let coords = try #require(db.parseCoordinates("40.7128°, -74.0060°"))
+        #expect(abs(coords.latitude - 40.7128) < 0.0001)
+        #expect(abs(coords.longitude - (-74.0060)) < 0.0001)
+        #expect(db.parseCoordinates("999, 0") == nil)
+        #expect(db.parseCoordinates("not coords") == nil)
+
+        let nearest = db.reverseGeocode(latitude: 53.5461, longitude: -113.4938)
+        #expect(nearest?.name == "Edmonton")
+        #expect(nearest?.countryCode == "CA")
+    }
+
+    @Test func wallpaperCountdownPlacementAndRendering() throws {
+        let settings = AppSettings(
+            location: LocationConfig(name: "New York", latitude: 40.71, longitude: -74.01, timeZoneId: "America/New_York"),
+            customNames: [.dhuhr: "Zuhr"],
+            prayerNotifications: [.asr: PerPrayerNotificationConfig(timeAdjustmentMinutes: 13)]
+        )
+        let date = CalendarDate(year: 2026, month: 3, day: 7)
+        let times = PrayerCalculationEngine.calculateDay(date: date, settings: settings)
+        let cd = WallpaperCountdown(schedule: PrayerSchedule(settings: settings, now: times.dhuhr.addingTimeInterval(-33 * 60)))
+        #expect(cd.prayer == .dhuhr)
+        #expect(cd.minutes == 33)
+        let lbl = cd.label(language: "en")
+        #expect(lbl.text.contains("Zuhr"))
+
+        let frame = LabelPlacement(width: 1080, height: 2400, lineWidth: 460, lineHeight: 56)
+        let longer = LabelPlacement(width: 1080, height: 2400, lineWidth: 690, lineHeight: 56)
+        let left = frame.place(style: WallpaperStyle(), centerX: 312, centerY: 500)
+        let right = frame.place(style: WallpaperStyle(), centerX: 768, centerY: 500)
+        let centered = frame.place(style: WallpaperStyle(), centerX: 540, centerY: 500)
+        #expect(abs(longer.bounds(for: left).minX - 82) < 0.01)
+        #expect(abs(longer.bounds(for: right).maxX - 998) < 0.01)
+        #expect(abs(longer.bounds(for: centered).midX - 540) < 0.01)
+
+        #expect(WallpaperGeometry.fitRect(width: 432, height: 960, imageWidth: 1280, imageHeight: 960) == CGRect(x: 0, y: 318, width: 432, height: 324))
+        #expect(WallpaperGeometry.cropRect(width: 432, height: 960, imageWidth: 1280, imageHeight: 960, crop: 50) == CGRect(x: -424, y: 0, width: 1280, height: 960))
+
+        for bg in [WallpaperBackground.night, .lake, .arches] {
+            let style = WallpaperStyle(background: bg, serif: true, gold: true)
+            let img = WallpaperRenderer.loadWallpaperImage(style: style, period: .maghrib, sky: nil)
+            if bg != .night { #expect(img != nil) }
+            let rendered = try #require(WallpaperRenderer.render(style: style, image: img, label: lbl, width: 640, height: 400))
+            #expect(CGRect(x: 0, y: 0, width: 640, height: 400).contains(rendered.labelBounds))
+        }
+    }
+
+    @Test func nightSkyCatalogHas60SkiesAcross6AlbumsAndSha256InstallWorks() throws {
+        #expect(NightSky.allCases.count == 60)
+        #expect(SkyAlbum.allCases.count == 6)
+        for album in SkyAlbum.allCases {
+            #expect(album.skies.count == 10)
+        }
+
+        let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("meeqat-sky-\(UUID().uuidString)")
+        defer { try? FileManager.default.removeItem(at: tmpDir) }
+        let payload = Data("meeqat-sky-test-payload".utf8)
+        let probe = tmpDir.appendingPathComponent("probe.bin")
+        try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
+        try payload.write(to: probe)
+        let digest = try GitHubReleaseClient.computeSha256(fileURL: probe)
+        let asset = SkyAsset(name: "test.webp", bytes: Int64(payload.count), sha256: digest, version: 2)
+        let installed = try asset.install(in: tmpDir) { temp in
+            try payload.write(to: temp)
+        }
+        #expect(asset.matches(fileURL: installed))
+    }
+
+    @Test func semVerAndGitHubHostAllowlistSecurity() throws {
+        #expect(SemVer.isNewer(candidateTag: "v1.0.1", currentVersion: "1.0.0"))
+        #expect(SemVer.isNewer(candidateTag: "v2.0.0", currentVersion: "1.9.9"))
+        #expect(SemVer.isNewer(candidateTag: "1.2.0", currentVersion: "1.2.0-rc.1"))
+        #expect(!SemVer.isNewer(candidateTag: "v1.0.0", currentVersion: "1.0.0"))
+        #expect(!SemVer.isNewer(candidateTag: "v0.9.9", currentVersion: "1.0.0"))
+
+        for ok in [
+            "https://api.github.com/repos/texzone/meeqat-macOS/releases/latest",
+            "https://github.com/texzone/meeqat-android/releases/download/night-skies-v2/forest-canopy-hd.webp",
+            "https://objects.githubusercontent.com/asset/123",
+            "https://release-assets.githubusercontent.com/asset/456",
+        ] {
+            _ = try GitHubReleaseClient.validateAllowedHttpsUrl(ok)
+        }
+
+        for blocked in [
+            "http://api.github.com/repos/a/b",
+            "https://evil.example.com/meeqat.dmg",
+            "https://api.github.com.evil.com/repos/a/b",
+            "https://user:pass@api.github.com/repos/a/b",
+            "https://api.github.com:8443/repos/a/b",
+            "https://raw.githubusercontent.com/a/b/main/x.dmg",
+        ] {
+            #expect(throws: GitHubSecurityError.self) {
+                try GitHubReleaseClient.validateAllowedHttpsUrl(blocked)
+            }
+        }
+
+        let json = """
+        {
+          "tag_name": "v1.2.0",
+          "name": "Meeqat v1.2.0",
+          "body": "Release notes",
+          "published_at": "2026-12-25T10:00:00Z",
+          "assets": [
+            {"name": "Meeqat-1.2.0.dmg", "size": 12345678, "browser_download_url": "https://github.com/texzone/meeqat-macOS/releases/download/v1.2.0/Meeqat-1.2.0.dmg", "url": "https://api.github.com/repos/texzone/meeqat-macOS/releases/assets/1"},
+            {"name": "Meeqat-1.2.0.dmg.sha256", "size": 90, "browser_download_url": "https://github.com/texzone/meeqat-macOS/releases/download/v1.2.0/Meeqat-1.2.0.dmg.sha256", "url": "https://api.github.com/repos/texzone/meeqat-macOS/releases/assets/2"}
+          ]
+        }
+        """
+        let info = try GitHubReleaseClient.parseReleaseJson(json)
+        #expect(info.tagName == "v1.2.0")
+        #expect(info.macAsset?.name == "Meeqat-1.2.0.dmg")
+        #expect(info.sha256Asset != nil)
+    }
+
+    @Test func all9LocalizationsHaveCompleteKeysAndCompassMathUnwrapsShortestArc() {
+        let baseKeys = MeeqatLocalizer.shared.allKeys(for: "en")
+        #expect(baseKeys.count > 450)
+        for lang in MeeqatLanguage.bundledCodes {
+            let keys = MeeqatLocalizer.shared.allKeys(for: lang)
+            #expect(keys == baseKeys)
+            #expect(MeeqatLocalizer.shared.array("compass_points", language: lang).count == 8)
+        }
+        #expect(MeeqatLocalizer.shared.isRTL(languageCode: "ar"))
+        #expect(MeeqatLocalizer.shared.isRTL(languageCode: "ur"))
+        #expect(!MeeqatLocalizer.shared.isRTL(languageCode: "en"))
+
+        #expect(MeeqatLocalizer.shared.format("prayer_countdown", language: "en", "Fajr", "33 minutes") == "Fajr in 33 minutes")
+        #expect(MeeqatLocalizer.shared.format("alarm_loop_summary", language: "en", 9, "1:03") == "Repeats 9× in full (1:03)")
+
+        #expect(abs(CompassMath.shortestUnwrappedTarget(currentUnwrappedDeg: 359, targetAngleDeg: 1) - 361) < 0.001)
+        #expect(abs(CompassMath.shortestUnwrappedTarget(currentUnwrappedDeg: 1, targetAngleDeg: 359) - (-1)) < 0.001)
+
+        for theme in TodayTheme.allCases {
+            for prayer in PrayerType.todayOrder {
+                #expect(MeeqatResources.sceneURL(theme: theme, prayer: prayer) != nil)
+            }
+        }
+        #expect(MeeqatResources.fontURLs().count == 9)
+        #expect(MeeqatResources.licenseURLs().count == 8)
+    }
+}
