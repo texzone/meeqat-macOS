@@ -10,6 +10,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
     case themes
     case wallpaper
     case appearance
+    case share
     case updates
     case about
 
@@ -24,6 +25,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .themes: return "themes_title"
         case .wallpaper: return "wall_title"
         case .appearance: return "personalization_title"
+        case .share: return "share_settings_title"
         case .updates: return "updates_title"
         case .about: return "privacy_title"
         }
@@ -38,6 +40,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
         case .themes: return "paintpalette"
         case .wallpaper: return "photo.artframe"
         case .appearance: return "globe"
+        case .share: return "square.and.arrow.up.on.square"
         case .updates: return "arrow.down.circle"
         case .about: return "shield.lefthalf.filled"
         }
@@ -132,6 +135,7 @@ struct SettingsView: View {
                     case .themes: themesSection
                     case .wallpaper: WallpaperEditorView()
                     case .appearance: appearanceSection
+                    case .share: ShareSetupView()
                     case .updates: updatesSection
                     case .about: aboutSection
                     }

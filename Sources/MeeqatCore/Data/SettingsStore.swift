@@ -123,6 +123,32 @@ public final class MeeqatDataStore: @unchecked Sendable {
         persistLocked()
     }
 
+    public func applyImportedShareState(
+        settings: AppSettings,
+        alarmRules: [PrayerAlarmRule],
+        alarmDefaults: AlarmDefaults,
+        wallpaperStyle: WallpaperStyle,
+        replaceAlarms: Bool,
+        replaceWallpaper: Bool
+    ) {
+        lock.lock()
+        defer { lock.unlock() }
+        state.settings = settings
+        if replaceAlarms {
+            state.alarmDefaults = alarmDefaults
+            state.alarmRules = alarmRules.enumerated().map { idx, rule in
+                var copy = rule
+                copy.id = Int64(idx + 1)
+                return copy
+            }
+            state.nextAlarmId = Int64(state.alarmRules.count + 1)
+        }
+        if replaceWallpaper {
+            state.wallpaperStyle = wallpaperStyle
+        }
+        persistLocked()
+    }
+
     public func seedDefaultsIfEmpty() {
         lock.lock()
         defer { lock.unlock() }

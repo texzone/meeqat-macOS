@@ -1016,6 +1016,105 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
         }
     }
 
+    // MARK: - Settings Share & Import
+
+    public var hasLocalCustomAudio: Bool {
+        guard let path = settings.customAudioFilePath, !path.isEmpty else { return false }
+        return FileManager.default.fileExists(atPath: path)
+    }
+
+    public var hasLocalAlarmPhoto: Bool {
+        guard let path = settings.alarmPhotoPath, !path.isEmpty else { return false }
+        return FileManager.default.fileExists(atPath: path)
+    }
+
+    public var hasLocalWallpaperPhoto: Bool {
+        guard let path = wallpaperStyle.customPhotoPath, !path.isEmpty else { return false }
+        return FileManager.default.fileExists(atPath: path)
+    }
+
+    public func generateShareCode(categories: Set<ShareCategory>) -> String? {
+        try? SettingsShareCodec.encode(
+            settings: settings,
+            alarmRules: alarmRules,
+            alarmDefaults: alarmDefaults,
+            wallpaperStyle: wallpaperStyle,
+            categories: categories,
+            includeMacOSExtras: true
+        )
+    }
+
+    public func decodeShareCode(_ raw: String) -> Result<ShareableSettingsBundle, ShareCodeError> {
+        do {
+            return .success(try SettingsShareCodec.decode(raw))
+        } catch let err as ShareCodeError {
+            return .failure(err)
+        } catch {
+            return .failure(.corrupted)
+        }
+    }
+
+    @discardableResult
+    public func importShareBundle(
+        _ bundle: ShareableSettingsBundle,
+        selectedCategories: Set<ShareCategory>
+    ) -> ShareApplyResult {
+        let result = SettingsShareCodec.apply(
+            bundle,
+            selectedCategories: selectedCategories,
+            toSettings: settings,
+            currentAlarmRules: alarmRules,
+            currentAlarmDefaults: alarmDefaults,
+            currentWallpaperStyle: wallpaperStyle,
+            hasLocalCustomAudio: hasLocalCustomAudio,
+            hasLocalAlarmPhoto: hasLocalAlarmPhoto,
+            hasLocalWallpaperPhoto: hasLocalWallpaperPhoto
+        )
+        let replaceAlarms = result.appliedCategories.contains(.alarms)
+        let replaceWallpaper = result.appliedCategories.contains(.wallpaper)
+        dataStore.applyImportedShareState(
+            settings: result.settings,
+            alarmRules: result.alarmRules,
+            alarmDefaults: result.alarmDefaults,
+            wallpaperStyle: result.wallpaperStyle,
+            replaceAlarms: replaceAlarms,
+            replaceWallpaper: replaceWallpaper
+        )
+        if replaceAlarms {
+            profileHistory.removeAll()
+            canUndoProfile = false
+            if result.settings.travelerMode {
+                dataStore.ensureTravelerTargets()
+            }
+        }
+        settings = dataStore.settings
+        alarmRules = dataStore.alarmRules
+        alarmDefaults = dataStore.alarmDefaults
+        wallpaperStyle = dataStore.wallpaperStyle
+
+        if let launch = result.importedLaunchAtLogin {
+            setLaunchAtLogin(launch)
+        }
+        if let widgetChoice = result.importedFloatingWidgetStyle {
+            setFloatingWidget(widgetChoice)
+        }
+
+        rescheduleAll()
+        if replaceWallpaper && settings.liveDesktopWallpaperEnabled {
+            refreshDesktopWallpaperNow()
+        } else if !settings.liveDesktopWallpaperEnabled {
+            wallpaperTimer?.invalidate()
+        }
+
+        let count = result.appliedCategories.count
+        if count == 1 {
+            showToast(t("import_applied_one"))
+        } else if count > 1 {
+            showToast(tf("import_applied_count", count))
+        }
+        return result
+    }
+
     // MARK: - GitHub Updates
 
     public func saveGithubToken(_ raw: String) {
