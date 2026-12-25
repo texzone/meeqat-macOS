@@ -214,6 +214,8 @@ public struct AppSettings: Hashable, Codable, Sendable {
     public var showSevenTimes: Bool
     public var hijri: HijriConfig
     public var alarmsMasterEnabled: Bool
+    public var alarmDeliveryMode: AlarmDeliveryMode
+    public var beforePrayerEnds: BeforePrayerEndsConfig
     public var alarmBackground: AlarmBackground
     public var alarmSky: String?
     public var alarmPhotoPath: String?
@@ -255,6 +257,8 @@ public struct AppSettings: Hashable, Codable, Sendable {
         showSevenTimes: Bool? = nil,
         hijri: HijriConfig = HijriConfig(),
         alarmsMasterEnabled: Bool = true,
+        alarmDeliveryMode: AlarmDeliveryMode = .fullScreenAlarm,
+        beforePrayerEnds: BeforePrayerEndsConfig = BeforePrayerEndsConfig(),
         alarmBackground: AlarmBackground = .prayer,
         alarmSky: String? = nil,
         alarmPhotoPath: String? = nil,
@@ -296,6 +300,8 @@ public struct AppSettings: Hashable, Codable, Sendable {
         self.showSevenTimes = showSevenTimes ?? (todayTheme == .lakeside)
         self.hijri = hijri
         self.alarmsMasterEnabled = alarmsMasterEnabled
+        self.alarmDeliveryMode = alarmDeliveryMode
+        self.beforePrayerEnds = beforePrayerEnds
         self.alarmBackground = alarmBackground
         self.alarmSky = alarmSky
         self.alarmPhotoPath = alarmPhotoPath
@@ -315,6 +321,52 @@ public struct AppSettings: Hashable, Codable, Sendable {
         self.launchAtLogin = launchAtLogin
         self.liveDesktopWallpaperEnabled = liveDesktopWallpaperEnabled
         self.floatingWidgetStyle = floatingWidgetStyle
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let def = AppSettings()
+        self.location = try c.decodeIfPresent(LocationConfig.self, forKey: .location) ?? def.location
+        self.needsLocationSetup = try c.decodeIfPresent(Bool.self, forKey: .needsLocationSetup) ?? def.needsLocationSetup
+        self.calculationMethod = try c.decodeIfPresent(CalculationMethodOption.self, forKey: .calculationMethod) ?? def.calculationMethod
+        self.madhab = try c.decodeIfPresent(MadhabOption.self, forKey: .madhab) ?? def.madhab
+        self.highLatitudeRule = try c.decodeIfPresent(HighLatitudeOption.self, forKey: .highLatitudeRule) ?? def.highLatitudeRule
+        self.customNames = try c.decodeIfPresent([PrayerType: String].self, forKey: .customNames) ?? def.customNames
+        self.notificationSound = try c.decodeIfPresent(MeeqatSound.self, forKey: .notificationSound) ?? def.notificationSound
+        self.alarmSound = try c.decodeIfPresent(MeeqatSound.self, forKey: .alarmSound) ?? def.alarmSound
+        self.customAudioDisplayName = try c.decodeIfPresent(String.self, forKey: .customAudioDisplayName)
+        self.customAudioFilePath = try c.decodeIfPresent(String.self, forKey: .customAudioFilePath)
+        self.playbackDuration = try c.decodeIfPresent(AudioPlaybackDuration.self, forKey: .playbackDuration) ?? def.playbackDuration
+        self.alarmPlaybackDuration = try c.decodeIfPresent(AlarmPlaybackDuration.self, forKey: .alarmPlaybackDuration) ?? def.alarmPlaybackDuration
+        self.highReliabilityAthan = try c.decodeIfPresent(Bool.self, forKey: .highReliabilityAthan) ?? def.highReliabilityAthan
+        self.prayerNotifications = try c.decodeIfPresent([PrayerType: PerPrayerNotificationConfig].self, forKey: .prayerNotifications) ?? def.prayerNotifications
+        self.dynamicSkyTheme = try c.decodeIfPresent(Bool.self, forKey: .dynamicSkyTheme) ?? def.dynamicSkyTheme
+        let theme = try c.decodeIfPresent(TodayTheme.self, forKey: .todayTheme) ?? def.todayTheme
+        self.todayTheme = theme
+        self.showSevenTimes = try c.decodeIfPresent(Bool.self, forKey: .showSevenTimes) ?? (theme == .lakeside)
+        self.hijri = try c.decodeIfPresent(HijriConfig.self, forKey: .hijri) ?? def.hijri
+        self.alarmsMasterEnabled = try c.decodeIfPresent(Bool.self, forKey: .alarmsMasterEnabled) ?? def.alarmsMasterEnabled
+        self.alarmDeliveryMode = try c.decodeIfPresent(AlarmDeliveryMode.self, forKey: .alarmDeliveryMode) ?? def.alarmDeliveryMode
+        self.beforePrayerEnds = try c.decodeIfPresent(BeforePrayerEndsConfig.self, forKey: .beforePrayerEnds) ?? def.beforePrayerEnds
+        self.alarmBackground = try c.decodeIfPresent(AlarmBackground.self, forKey: .alarmBackground) ?? def.alarmBackground
+        self.alarmSky = try c.decodeIfPresent(String.self, forKey: .alarmSky)
+        self.alarmPhotoPath = try c.decodeIfPresent(String.self, forKey: .alarmPhotoPath)
+        self.snoozeOptions = try c.decodeIfPresent(SnoozeOptions.self, forKey: .snoozeOptions) ?? def.snoozeOptions
+        self.skippedAlarmDates = try c.decodeIfPresent([Int64: CalendarDate].self, forKey: .skippedAlarmDates) ?? def.skippedAlarmDates
+        self.travelerMode = try c.decodeIfPresent(Bool.self, forKey: .travelerMode) ?? def.travelerMode
+        self.homeBase = try c.decodeIfPresent(LocationConfig.self, forKey: .homeBase)
+        self.travelPromptSeen = try c.decodeIfPresent(Bool.self, forKey: .travelPromptSeen) ?? def.travelPromptSeen
+        self.ishaWindowEndMode = try c.decodeIfPresent(IshaWindowEndMode.self, forKey: .ishaWindowEndMode) ?? def.ishaWindowEndMode
+        self.handledAutoMethodCountry = try c.decodeIfPresent(String.self, forKey: .handledAutoMethodCountry)
+        self.pendingMethodBanner = try c.decodeIfPresent(MethodUpdateBanner.self, forKey: .pendingMethodBanner)
+        self.updateCheckInterval = try c.decodeIfPresent(UpdateCheckInterval.self, forKey: .updateCheckInterval) ?? def.updateCheckInterval
+        self.updateWifiOnly = try c.decodeIfPresent(Bool.self, forKey: .updateWifiOnly) ?? def.updateWifiOnly
+        self.availableUpdateTag = try c.decodeIfPresent(String.self, forKey: .availableUpdateTag)
+        self.appLanguageCode = try c.decodeIfPresent(String.self, forKey: .appLanguageCode)
+        self.showMenuBarCountdown = try c.decodeIfPresent(Bool.self, forKey: .showMenuBarCountdown) ?? def.showMenuBarCountdown
+        self.launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? def.launchAtLogin
+        self.liveDesktopWallpaperEnabled = try c.decodeIfPresent(Bool.self, forKey: .liveDesktopWallpaperEnabled) ?? def.liveDesktopWallpaperEnabled
+        self.floatingWidgetStyle = try c.decodeIfPresent(DesktopWidgetStyle.self, forKey: .floatingWidgetStyle)
     }
 
     public var isSilentMode: Bool {

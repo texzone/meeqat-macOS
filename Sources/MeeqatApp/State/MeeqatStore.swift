@@ -5,7 +5,7 @@ import Foundation
 import MeeqatCore
 import ServiceManagement
 import SwiftUI
-import UserNotifications
+@preconcurrency import UserNotifications
 
 public enum AppTab: String, CaseIterable, Identifiable {
     case today
@@ -458,6 +458,26 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
             return
         }
         pendingRepeats = repeatManager.pendingRepeats
+
+        if settings.alarmDeliveryMode == .popupNotification {
+            let endStr = FormattingHelpers.formatTime(
+                Date(timeIntervalSince1970: Double(payload.occurrence.endMillis) / 1000.0),
+                timeZone: settings.location.timeZone,
+                locale: locale
+            )
+            let body = payload.ruleDescription.isEmpty
+                ? tf("window_ends", endStr)
+                : "\(payload.ruleDescription) · \(tf("window_ends", endStr))"
+            postSystemNotification(
+                id: "alarm-popup-\(payload.occurrence.key)-\(nowMs)",
+                title: payload.prayerName,
+                body: body,
+                playSound: !settings.isSilentMode
+            )
+            rescheduleAll()
+            return
+        }
+
         activeAlarm = payload
         onShowAlarmWindow?(payload)
 
@@ -737,6 +757,9 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
                 }
             }
         }
+
+        // 4. Schedule "Before Prayer Ends" configurable repeating pop-up reminders
+        syncBeforePrayerEndsNotifications(now: now)
 
         // Midnight reschedule timer
         let midnight = today.addingDays(1).startOfDay(in: tz).addingTimeInterval(2)
@@ -1250,14 +1273,107 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
         center.delegate = self
     }
 
-    private func postSystemNotification(id: String, title: String, body: String) {
+    private func postSystemNotification(id: String, title: String, body: String, playSound: Bool = true) {
         guard Bundle.main.bundleIdentifier != nil else { return }
         let content = UNMutableNotificationContent()
         content.title = title
         content.body = body
-        content.sound = .default
+        content.sound = playSound ? .default : nil
         let req = UNNotificationRequest(identifier: id, content: content, trigger: nil)
         UNUserNotificationCenter.current().add(req)
+    }
+
+    // MARK: - Before Prayer Ends Helpers & Native UNUserNotificationCenter Scheduling
+
+    public func beforePrayerEndsTargetLabel(_ target: BeforePrayerEndsTarget) -> String {
+        if let incoming = target.incomingPrayer {
+            let incomingName = prayerName(incoming)
+            if let ending = target.endingPrayer {
+                return tf("bpe_prayer_ends_row", incomingName, prayerName(ending))
+            }
+            return incomingName
+        }
+        return tf("bpe_prayer_ends_row", t("bpe_midnight_label"), prayerName(.isha))
+    }
+
+    public func beforePrayerEndsSummary(_ config: BeforePrayerEndsConfig) -> String {
+        guard config.enabled, config.enabledTargetsMask != 0 else {
+            return t("bpe_footer_off")
+        }
+        let offsets = config.previewOffsets
+        if offsets.count <= 1 {
+            return tf("bpe_footer_single", offsets.first ?? config.leadMinutes)
+        }
+        let list = offsets.map(String.init).joined(separator: ", ")
+        return tf("bpe_footer_repeating", offsets.count, list)
+    }
+
+    public func beforePrayerEndsNotificationContent(for event: BeforePrayerEndsEvent) -> (title: String, body: String) {
+        let timeStr = FormattingHelpers.formatTime(event.targetTime, timeZone: settings.location.timeZone, locale: locale)
+        let locName = locationLabel(settings.location)
+        let title: String
+        let targetName: String
+        if let ending = event.target.endingPrayer {
+            title = tf("bpe_notif_ends_title", prayerName(ending), event.minutesRemaining)
+            targetName = event.target.incomingPrayer.map { prayerName($0) } ?? t("bpe_midnight_label")
+        } else {
+            let incoming = event.target.incomingPrayer ?? .fajr
+            targetName = prayerName(incoming)
+            title = tf("bpe_notif_incoming_title", targetName, event.minutesRemaining)
+        }
+        let body = tf("bpe_notif_body", event.minutesRemaining, targetName, locName, timeStr)
+        return (title, body)
+    }
+
+    private func syncBeforePrayerEndsNotifications(now: Date) {
+        let config = settings.beforePrayerEnds
+        let events = BeforePrayerEndsScheduler.upcomingEvents(
+            config: config,
+            settings: settings,
+            now: now,
+            horizonDays: 3,
+            maxEvents: 48
+        )
+        let playSound = config.playSound && !settings.isSilentMode
+
+        if Bundle.main.bundleIdentifier != nil {
+            var cal = Calendar(identifier: .gregorian)
+            cal.timeZone = settings.location.timeZone
+            let prepared: [(id: String, title: String, body: String, comps: DateComponents)] = events.map { event in
+                let (title, body) = beforePrayerEndsNotificationContent(for: event)
+                let comps = cal.dateComponents([.year, .month, .day, .hour, .minute, .second, .timeZone], from: event.fireAt)
+                return (event.identifier, title, body, comps)
+            }
+            let center = UNUserNotificationCenter.current()
+            center.getPendingNotificationRequests { requests in
+                let oldIds = requests.map(\.identifier).filter { $0.hasPrefix("meeqat_bpe_") }
+                if !oldIds.isEmpty {
+                    center.removePendingNotificationRequests(withIdentifiers: oldIds)
+                }
+                for item in prepared {
+                    let content = UNMutableNotificationContent()
+                    content.title = item.title
+                    content.body = item.body
+                    content.sound = playSound ? .default : nil
+                    let trigger = UNCalendarNotificationTrigger(dateMatching: item.comps, repeats: false)
+                    let req = UNNotificationRequest(identifier: item.id, content: content, trigger: trigger)
+                    center.add(req)
+                }
+            }
+        } else {
+            // Unbundled CLI/dev run fallback: schedule in-process timers for next 24h.
+            for event in events {
+                let delay = event.fireAt.timeIntervalSince(now)
+                guard delay > 0 && delay <= 86_400 else { continue }
+                let (title, body) = beforePrayerEndsNotificationContent(for: event)
+                let timer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
+                    Task { @MainActor in
+                        self?.postSystemNotification(id: event.identifier, title: title, body: body, playSound: playSound)
+                    }
+                }
+                scheduledTimers.append(timer)
+            }
+        }
     }
 
     nonisolated public func userNotificationCenter(

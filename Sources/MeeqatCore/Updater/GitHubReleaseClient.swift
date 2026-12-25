@@ -124,7 +124,7 @@ public enum GitHubSecurityError: Error, LocalizedError {
 /// Strictly allowlists official GitHub hosts and verifies redirects manually.
 public enum GitHubReleaseClient {
     public static let defaultRepo = "texzone/meeqat-macOS"
-    public static let appVersion = "1.0.21"
+    public static let appVersion = "1.0.22"
 
     public static let allowedHosts: Set<String> = [
         "api.github.com",

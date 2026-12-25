@@ -59,6 +59,7 @@ struct SettingsView: View {
     @State private var editingCustomNamePrayer: PrayerType? = nil
     @State private var customNameDraft: String = ""
     @State private var selectedLicenseFile: URL? = nil
+    @State private var showBeforePrayerEndsPrayers: Bool = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -338,6 +339,9 @@ struct SettingsView: View {
                 }
                 .padding(14).meeqatCard(radius: 16)
 
+                Text(store.t("bpe_section_title")).font(MeeqatFonts.titleMedium()).foregroundStyle(MeeqatColors.champagneGold)
+                beforePrayerEndsCard
+
                 Text(store.t("prayer_notifications")).font(MeeqatFonts.titleMedium()).foregroundStyle(MeeqatColors.champagneGold)
 
                 VStack(spacing: 8) {
@@ -369,6 +373,161 @@ struct SettingsView: View {
         }
     }
 
+    // MARK: - Before Prayer Ends Card
+
+    private var beforePrayerEndsCard: some View {
+        let cfg = store.settings.beforePrayerEnds
+        return VStack(alignment: .leading, spacing: 12) {
+            Toggle(isOn: Binding(
+                get: { cfg.enabled },
+                set: { on in
+                    store.updateSettings {
+                        $0.beforePrayerEnds.enabled = on
+                        if on && $0.beforePrayerEnds.enabledTargetsMask == 0 {
+                            $0.beforePrayerEnds.enabledTargetsMask = BeforePrayerEndsTarget.allMask
+                        }
+                    }
+                }
+            )) {
+                Text(store.t("bpe_toggle"))
+                    .font(MeeqatFonts.titleMedium(14))
+                    .foregroundStyle(MeeqatColors.ivoryText)
+            }
+            .toggleStyle(.switch)
+            .tint(MeeqatColors.champagneGold)
+
+            if cfg.enabled {
+                Divider().overlay(MeeqatColors.subtleBorder)
+
+                // Lead time before next prayer
+                VStack(alignment: .leading, spacing: 8) {
+                    HStack {
+                        Text(store.t("bpe_start_before"))
+                            .font(MeeqatFonts.bodyMedium())
+                            .foregroundStyle(MeeqatColors.ivoryText)
+                        Spacer()
+                        Text(store.tf("bpe_min_value", cfg.leadMinutes))
+                            .font(MeeqatFonts.tabularTime(14))
+                            .foregroundStyle(MeeqatColors.champagneGold)
+                        Stepper("", value: Binding(
+                            get: { cfg.leadMinutes },
+                            set: { v in store.updateSettings { $0.beforePrayerEnds.leadMinutes = v } }
+                        ), in: BeforePrayerEndsConfig.leadRange)
+                        .labelsHidden()
+                    }
+                    HStack(spacing: 8) {
+                        ForEach(BeforePrayerEndsConfig.leadPresets, id: \.self) { mins in
+                            let selected = cfg.leadMinutes == mins
+                            Button {
+                                store.updateSettings { $0.beforePrayerEnds.leadMinutes = mins }
+                            } label: {
+                                Text(store.tf("bpe_preset_min", mins))
+                                    .font(MeeqatFonts.labelMedium())
+                                    .foregroundStyle(selected ? MeeqatColors.obsidianDeep : MeeqatColors.ivoryText)
+                                    .padding(.horizontal, 12)
+                                    .padding(.vertical, 5)
+                                    .background(Capsule().fill(selected ? MeeqatColors.champagneGold : MeeqatColors.obsidianElevated))
+                            }
+                            .buttonStyle(.plain)
+                        }
+                    }
+                }
+
+                Divider().overlay(MeeqatColors.subtleBorder)
+
+                // Repeat until prayer time
+                Toggle(isOn: Binding(
+                    get: { cfg.repeatEnabled },
+                    set: { on in store.updateSettings { $0.beforePrayerEnds.repeatEnabled = on } }
+                )) {
+                    Text(store.t("bpe_repeat_toggle"))
+                        .font(MeeqatFonts.bodyMedium())
+                        .foregroundStyle(MeeqatColors.ivoryText)
+                }
+                .toggleStyle(.switch)
+                .tint(MeeqatColors.champagneGold)
+
+                if cfg.repeatEnabled {
+                    VStack(alignment: .leading, spacing: 8) {
+                        HStack {
+                            Text(store.t("bpe_repeat_every"))
+                                .font(MeeqatFonts.bodyMedium())
+                                .foregroundStyle(MeeqatColors.ivoryText)
+                            Spacer()
+                            Text(store.tf("bpe_min_value", cfg.repeatIntervalMinutes))
+                                .font(MeeqatFonts.tabularTime(14))
+                                .foregroundStyle(MeeqatColors.champagneGold)
+                            Stepper("", value: Binding(
+                                get: { cfg.repeatIntervalMinutes },
+                                set: { v in store.updateSettings { $0.beforePrayerEnds.repeatIntervalMinutes = v } }
+                            ), in: BeforePrayerEndsConfig.repeatRange)
+                            .labelsHidden()
+                        }
+                        HStack(spacing: 8) {
+                            ForEach(BeforePrayerEndsConfig.repeatPresets, id: \.self) { mins in
+                                let selected = cfg.repeatIntervalMinutes == mins
+                                Button {
+                                    store.updateSettings { $0.beforePrayerEnds.repeatIntervalMinutes = mins }
+                                } label: {
+                                    Text(store.tf("bpe_every_min", mins))
+                                        .font(MeeqatFonts.labelMedium())
+                                        .foregroundStyle(selected ? MeeqatColors.obsidianDeep : MeeqatColors.ivoryText)
+                                        .padding(.horizontal, 12)
+                                        .padding(.vertical, 5)
+                                        .background(Capsule().fill(selected ? MeeqatColors.champagneGold : MeeqatColors.obsidianElevated))
+                                }
+                                .buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }
+
+                Divider().overlay(MeeqatColors.subtleBorder)
+
+                Toggle(isOn: Binding(
+                    get: { cfg.playSound },
+                    set: { on in store.updateSettings { $0.beforePrayerEnds.playSound = on } }
+                )) {
+                    Text(store.t("bpe_play_sound"))
+                        .font(MeeqatFonts.bodyMedium())
+                        .foregroundStyle(MeeqatColors.ivoryText)
+                }
+                .toggleStyle(.switch)
+                .tint(MeeqatColors.champagneGold)
+
+                Divider().overlay(MeeqatColors.subtleBorder)
+
+                DisclosureGroup(store.t("bpe_apply_to_prayers"), isExpanded: $showBeforePrayerEndsPrayers) {
+                    VStack(spacing: 8) {
+                        ForEach(BeforePrayerEndsTarget.allCases) { target in
+                            Toggle(isOn: Binding(
+                                get: { cfg.isTargetEnabled(target) },
+                                set: { on in
+                                    store.updateSettings { $0.beforePrayerEnds.setTarget(target, enabled: on) }
+                                }
+                            )) {
+                                Text(store.beforePrayerEndsTargetLabel(target))
+                                    .font(MeeqatFonts.bodyMedium())
+                                    .foregroundStyle(MeeqatColors.ivoryText)
+                            }
+                            .toggleStyle(.switch)
+                            .tint(MeeqatColors.champagneGold)
+                        }
+                    }
+                    .padding(.top, 8)
+                }
+                .foregroundStyle(MeeqatColors.champagneGold)
+            }
+
+            Text(store.beforePrayerEndsSummary(cfg))
+                .font(MeeqatFonts.labelSmall())
+                .foregroundStyle(MeeqatColors.mutedIvory)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(14)
+        .meeqatCard(radius: 16)
+    }
+
     // MARK: - 3. Alarm Settings (Backgrounds, Snooze Options, Ring Duration)
 
     private var alarmSettingsSection: some View {
@@ -394,6 +553,33 @@ struct SettingsView: View {
         )
 
         return VStack(alignment: .leading, spacing: 14) {
+            Text(store.t("alarm_delivery_title")).font(MeeqatFonts.titleMedium()).foregroundStyle(MeeqatColors.champagneGold)
+            VStack(spacing: 8) {
+                ForEach(AlarmDeliveryMode.allCases) { mode in
+                    let active = store.settings.alarmDeliveryMode == mode
+                    Button {
+                        store.updateSettings { $0.alarmDeliveryMode = mode }
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: active ? "largecircle.fill.circle" : "circle")
+                                .foregroundStyle(active ? MeeqatColors.champagneGold : MeeqatColors.mutedIvory)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(store.t(mode.labelKey))
+                                    .font(MeeqatFonts.titleMedium(14))
+                                    .foregroundStyle(active ? MeeqatColors.champagneGold : MeeqatColors.ivoryText)
+                                Text(store.t(mode.descriptionKey))
+                                    .font(MeeqatFonts.labelSmall())
+                                    .foregroundStyle(MeeqatColors.mutedIvory)
+                            }
+                            Spacer()
+                        }
+                        .padding(12)
+                        .meeqatCard(elevated: active, highlighted: active, radius: 14)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
             Text(store.t("alarm_background")).font(MeeqatFonts.titleMedium()).foregroundStyle(MeeqatColors.champagneGold)
 
             HStack(alignment: .top, spacing: 16) {

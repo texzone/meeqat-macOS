@@ -257,6 +257,8 @@ public struct ShareableSettingsBundle: Hashable, Sendable {
     public var personalization: PersonalizationSharePayload?
     public var appPreferences: AppPreferencesSharePayload?
     public var macOSExtras: MacOSShareExtras?
+    public var alarmDeliveryMode: AlarmDeliveryMode?
+    public var beforePrayerEnds: BeforePrayerEndsConfig?
     public var ignoredPlatformExtrasCount: Int
 
     public init(
@@ -269,6 +271,8 @@ public struct ShareableSettingsBundle: Hashable, Sendable {
         personalization: PersonalizationSharePayload? = nil,
         appPreferences: AppPreferencesSharePayload? = nil,
         macOSExtras: MacOSShareExtras? = nil,
+        alarmDeliveryMode: AlarmDeliveryMode? = nil,
+        beforePrayerEnds: BeforePrayerEndsConfig? = nil,
         ignoredPlatformExtrasCount: Int = 0
     ) {
         self.calculation = calculation
@@ -280,6 +284,8 @@ public struct ShareableSettingsBundle: Hashable, Sendable {
         self.personalization = personalization
         self.appPreferences = appPreferences
         self.macOSExtras = macOSExtras
+        self.alarmDeliveryMode = alarmDeliveryMode
+        self.beforePrayerEnds = beforePrayerEnds
         self.ignoredPlatformExtrasCount = ignoredPlatformExtrasCount
     }
 
@@ -352,6 +358,7 @@ public enum SettingsShareCodec {
     public static let prefix = "MQ1-"
     public static let formatVersion = 1
     private static let macOSExtrasTag: UInt8 = 0x10
+    private static let alertExtrasTag: UInt8 = 0x11
     private static let maxDecompressedBytes = 32_768
     private static let maxAlarmRules = 64
     private static let maxStringBytes = 200
@@ -468,6 +475,31 @@ public enum SettingsShareCodec {
         }
 
         var payload = writer.finishBytes()
+
+        // Forward-compatible TLV (0x11) for AlarmDeliveryMode & BeforePrayerEnds when non-default.
+        let emitDelivery = categories.contains(.alarms) && settings.alarmDeliveryMode != .fullScreenAlarm
+        let emitBpe = categories.contains(.notifications) && settings.beforePrayerEnds != BeforePrayerEndsConfig()
+        if emitDelivery || emitBpe {
+            let alertWriter = BitWriter()
+            alertWriter.writeBit(emitDelivery)
+            if emitDelivery {
+                alertWriter.writeBit(settings.alarmDeliveryMode == .popupNotification)
+            }
+            alertWriter.writeBit(emitBpe)
+            if emitBpe {
+                let bpe = settings.beforePrayerEnds
+                alertWriter.writeBit(bpe.enabled)
+                alertWriter.writeBits(bpe.leadMinutes, count: 7)
+                alertWriter.writeBit(bpe.repeatEnabled)
+                alertWriter.writeBits(bpe.repeatIntervalMinutes, count: 6)
+                alertWriter.writeBits(bpe.enabledTargetsMask & BeforePrayerEndsTarget.allMask, count: 7)
+                alertWriter.writeBit(bpe.playSound)
+            }
+            let alertBytes = alertWriter.finishBytes()
+            payload.append(alertExtrasTag)
+            appendVarUint(alertBytes.count, to: &payload)
+            payload.append(contentsOf: alertBytes)
+        }
 
         // Optional TLV trailer for macOS-only settings (ignored cleanly by Android/iOS).
         if includeMacOSExtras {
@@ -625,6 +657,30 @@ public enum SettingsShareCodec {
                     }
                 }
                 bundle.macOSExtras = extras
+            } else if tag == alertExtrasTag {
+                let extReader = BitReader(bytes: slice)
+                if try extReader.readBit() {
+                    bundle.alarmDeliveryMode = (try extReader.readBit()) ? .popupNotification : .fullScreenAlarm
+                }
+                if try extReader.readBit() {
+                    let bpeEnabled = try extReader.readBit()
+                    let lead = try extReader.readBits(7)
+                    let repOn = try extReader.readBit()
+                    let repMin = try extReader.readBits(6)
+                    let targets = try extReader.readBits(7)
+                    let sound = try extReader.readBit()
+                    guard BeforePrayerEndsConfig.leadRange.contains(lead),
+                          BeforePrayerEndsConfig.repeatRange.contains(repMin)
+                    else { throw ShareCodeError.corrupted }
+                    bundle.beforePrayerEnds = BeforePrayerEndsConfig(
+                        enabled: bpeEnabled,
+                        leadMinutes: lead,
+                        repeatEnabled: repOn,
+                        repeatIntervalMinutes: repMin,
+                        enabledTargetsMask: targets,
+                        playSound: sound
+                    )
+                }
             } else {
                 // Unknown or other-platform TLV block: ignore safely.
                 bundle.ignoredPlatformExtrasCount += 1
@@ -754,6 +810,7 @@ public enum SettingsShareCodec {
         // 2. Notifications
         if effective.contains(.notifications), let notifs = bundle.notifications {
             settings.highReliabilityAthan = notifs.highReliabilityAthan
+            settings.beforePrayerEnds = bundle.beforePrayerEnds ?? BeforePrayerEndsConfig()
             for p in dailyPrayers {
                 let incoming = notifs.perPrayer[p] ?? PrayerNotificationShareEntry.defaultFor(p)
                 var cfg = settings.notificationConfig(for: p)
@@ -769,6 +826,7 @@ public enum SettingsShareCodec {
         // 3. Alarms
         if effective.contains(.alarms), let alarms = bundle.alarms {
             settings.alarmsMasterEnabled = alarms.alarmsMasterEnabled
+            settings.alarmDeliveryMode = bundle.alarmDeliveryMode ?? .fullScreenAlarm
             settings.ishaWindowEndMode = alarms.ishaWindowEndMode
             settings.snoozeOptions = alarms.snoozeOptions
             settings.skippedAlarmDates = [:]
