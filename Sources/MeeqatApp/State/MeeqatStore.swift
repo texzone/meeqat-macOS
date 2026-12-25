@@ -62,6 +62,7 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
     @Published public var showingLocationSheet: Bool = false
     @Published public var showingHomePicker: Bool = false
     @Published public var hasSyncedCalendar: Bool = false
+    @Published public var zenModeEnabled: Bool = false
 
     public let dataStore: MeeqatDataStore
     public let cityDb: OfflineCityDatabase

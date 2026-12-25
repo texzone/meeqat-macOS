@@ -74,7 +74,7 @@ public final class MeeqatDataStore: @unchecked Sendable {
     }
 
     public var nightSkiesDirectory: URL {
-        let dir = baseDirectory.appendingPathComponent("night-skies-v1", isDirectory: true)
+        let dir = baseDirectory.appendingPathComponent("night-skies-mac-v1", isDirectory: true)
         try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
         return dir
     }

@@ -102,11 +102,35 @@ struct RepeatSnoozeCityWallpaperUpdaterTests {
         }
     }
 
-    @Test func nightSkyCatalogHas60SkiesAcross6AlbumsAndSha256InstallWorks() throws {
+    @Test func nightSkyCatalogHas60Mac4KSkiesAcross6AlbumsAndSha256InstallWorks() throws {
         #expect(NightSky.allCases.count == 60)
         #expect(SkyAlbum.allCases.count == 6)
+
+        var seenNames: Set<String> = []
+        var seenDigests: Set<String> = []
         for album in SkyAlbum.allCases {
             #expect(album.skies.count == 10)
+            let p = album.preview
+            #expect(p.url.hasPrefix("https://github.com/texzone/meeqat-macOS/releases/download/night-skies-mac-v1/"))
+            #expect(p.bytes > 100_000)
+            #expect(p.sha256.count == 64)
+            _ = try GitHubReleaseClient.validateAllowedHttpsUrl(p.url)
+            #expect(seenNames.insert(p.name).inserted)
+            #expect(seenDigests.insert(p.sha256).inserted)
+        }
+        for sky in NightSky.allCases {
+            let a = sky.asset
+            #expect(a.url.hasPrefix("https://github.com/texzone/meeqat-macOS/releases/download/night-skies-mac-v1/"))
+            #expect(a.name.hasSuffix("-mac-4k.jpg"))
+            #expect(a.bytes > 500_000)
+            #expect(a.sha256.count == 64)
+            _ = try GitHubReleaseClient.validateAllowedHttpsUrl(a.url)
+            #expect(seenNames.insert(a.name).inserted)
+            #expect(seenDigests.insert(a.sha256).inserted)
+            // Backwards compatibility with Android & legacy asset names + new Mac 4K asset name
+            #expect(NightSky.fromAssetName(a.name) == sky)
+            #expect(NightSky.fromAssetName(sky.rawValue) == sky)
+            #expect(NightSky.fromAssetName(sky.rawValue.replacingOccurrences(of: "-hd.webp", with: ".webp")) == sky)
         }
 
         let tmpDir = FileManager.default.temporaryDirectory.appendingPathComponent("meeqat-sky-\(UUID().uuidString)")
@@ -116,7 +140,7 @@ struct RepeatSnoozeCityWallpaperUpdaterTests {
         try FileManager.default.createDirectory(at: tmpDir, withIntermediateDirectories: true)
         try payload.write(to: probe)
         let digest = try GitHubReleaseClient.computeSha256(fileURL: probe)
-        let asset = SkyAsset(name: "test.webp", bytes: Int64(payload.count), sha256: digest, version: 2)
+        let asset = SkyAsset(name: "test-mac-4k.jpg", bytes: Int64(payload.count), sha256: digest, version: 1)
         let installed = try asset.install(in: tmpDir) { temp in
             try payload.write(to: temp)
         }

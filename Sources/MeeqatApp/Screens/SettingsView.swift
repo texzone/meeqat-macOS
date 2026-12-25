@@ -49,6 +49,7 @@ enum SettingsSection: String, CaseIterable, Identifiable {
 
 struct SettingsView: View {
     @EnvironmentObject var store: MeeqatStore
+    @Environment(\.meeqatGlassBackdrop) private var glassBackdrop
     @State private var selectedSection: SettingsSection = .calculation
     @State private var selectedAlertPrayer: PrayerType? = nil
     @State private var previewThemePrayer: PrayerType = .maghrib
@@ -100,26 +101,27 @@ struct SettingsView: View {
                         } label: {
                             HStack(spacing: 10) {
                                 Image(systemName: sec.icon)
-                                    .foregroundStyle(active ? MeeqatColors.obsidianDeep : MeeqatColors.champagneGold)
+                                    .font(.system(size: 13.5, weight: .semibold))
+                                    .foregroundStyle(active ? MeeqatColors.champagneGold : MeeqatColors.mutedIvory)
                                     .frame(width: 20)
                                 Text(store.t(sec.titleKey))
                                     .font(MeeqatFonts.labelLarge(13))
-                                    .foregroundStyle(active ? MeeqatColors.obsidianDeep : MeeqatColors.ivoryText)
+                                    .foregroundStyle(active ? MeeqatColors.champagneGold : MeeqatColors.ivoryText.opacity(0.9))
                                 Spacer()
                             }
                             .padding(.horizontal, 12)
-                            .padding(.vertical, 10)
-                            .background(RoundedRectangle(cornerRadius: 12).fill(active ? MeeqatColors.champagneGold : Color.clear))
+                            .padding(.vertical, 9)
+                            .meeqatHoverRow(selected: active, radius: 10)
                         }
                         .buttonStyle(.plain)
                     }
                 }
                 .padding(14)
             }
-            .frame(width: 250)
-            .background(MeeqatColors.obsidianCard.opacity(0.75))
+            .frame(width: 232)
+            .background(glassBackdrop ? Color(hex: 0x080C18, opacity: 0.44) : MeeqatColors.obsidianSurface)
 
-            Divider().overlay(MeeqatColors.subtleBorder)
+            Rectangle().fill(MeeqatColors.hairline).frame(width: 1)
 
             // Right Detail Pane
             ScrollView {
@@ -146,7 +148,7 @@ struct SettingsView: View {
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .background(MeeqatColors.obsidianDeep)
+        .background(glassBackdrop ? Color.clear : MeeqatColors.obsidianDeep)
         .onAppear { store.refreshReliability() }
         .sheet(isPresented: $showingAlarmSkyGallery) {
             let current = NightSky.fromAssetName(store.settings.alarmSky).map { [$0] } ?? []
@@ -198,7 +200,9 @@ struct SettingsView: View {
                 }
                 .labelsHidden()
             }
-            .padding(14).meeqatCard(radius: 16)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .meeqatCard(radius: 16)
 
             VStack(alignment: .leading, spacing: 8) {
                 Text(store.t("asr_method")).font(MeeqatFonts.titleMedium()).foregroundStyle(MeeqatColors.champagneGold)
@@ -213,7 +217,9 @@ struct SettingsView: View {
                 .pickerStyle(.radioGroup)
                 .labelsHidden()
             }
-            .padding(14).meeqatCard(radius: 16)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .meeqatCard(radius: 16)
 
             VStack(alignment: .leading, spacing: 8) {
                 Text(store.t("high_lat_rule")).font(MeeqatFonts.titleMedium()).foregroundStyle(MeeqatColors.champagneGold)
@@ -233,7 +239,9 @@ struct SettingsView: View {
                     .font(MeeqatFonts.labelSmall())
                     .foregroundStyle(MeeqatColors.mutedIvory)
             }
-            .padding(14).meeqatCard(radius: 16)
+            .padding(14)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .meeqatCard(radius: 16)
         }
     }
 
@@ -275,7 +283,7 @@ struct SettingsView: View {
                         Button(store.t("reset_offset")) {
                             store.updatePrayerNotification(prayer) { $0.timeAdjustmentMinutes = 0 }
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
                         .disabled(cfg.timeAdjustmentMinutes == 0)
                     }
                 }
@@ -328,8 +336,7 @@ struct SettingsView: View {
                         Label(store.t("import_audio"), systemImage: "waveform.badge.plus")
                             .frame(maxWidth: .infinity)
                     }
-                    .buttonStyle(.bordered)
-                    .tint(MeeqatColors.champagneGold)
+                    .buttonStyle(MeeqatSecondaryButtonStyle(accent: true))
 
                     if let imported = store.settings.customAudioDisplayName {
                         Text("\(store.t("sound_custom")): \(imported)")
@@ -694,8 +701,7 @@ struct SettingsView: View {
             } label: {
                 Text("\(store.t("test_alarm")) · 5 s").frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
-            .tint(MeeqatColors.champagneGold)
+            .buttonStyle(MeeqatSecondaryButtonStyle(accent: true))
         }
     }
 
@@ -728,9 +734,9 @@ struct SettingsView: View {
                 Text(store.t("test_delay")).font(MeeqatFonts.labelMedium()).foregroundStyle(MeeqatColors.ivoryText)
                 HStack(spacing: 10) {
                     Button(store.t("test_alarm")) { store.scheduleTestAlarm5s() }
-                        .buttonStyle(.bordered).tint(MeeqatColors.champagneGold)
+                        .buttonStyle(MeeqatSecondaryButtonStyle(compact: true, accent: true))
                     Button(store.t("test_athan")) { store.scheduleTestAthan5s() }
-                        .buttonStyle(.bordered).tint(MeeqatColors.champagneGold)
+                        .buttonStyle(MeeqatSecondaryButtonStyle(compact: true, accent: true))
                 }
             }
             .padding(14).meeqatCard(radius: 16)
@@ -746,7 +752,7 @@ struct SettingsView: View {
                         Button("Hide Floating Widget") {
                             store.setFloatingWidget(nil)
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
                     }
                 }
                 Text("Pin any Meeqat widget style directly on your macOS desktop.")
@@ -794,9 +800,7 @@ struct SettingsView: View {
                 Button(active ? "Pinned" : "Pin to Desktop") {
                     store.setFloatingWidget(active ? nil : style)
                 }
-                .buttonStyle(.bordered)
-                .tint(active ? MeeqatColors.emeraldReady : MeeqatColors.champagneGold)
-                .controlSize(.small)
+                .buttonStyle(MeeqatSecondaryButtonStyle(compact: true, accent: !active))
             }
         }
         .padding(10)
@@ -813,19 +817,72 @@ struct SettingsView: View {
                 Text(store.t("ready")).font(MeeqatFonts.labelSmall()).foregroundStyle(MeeqatColors.emeraldReady)
             } else {
                 Button(action, action: onFix)
-                    .buttonStyle(.bordered)
-                    .tint(MeeqatColors.champagneGold)
-                    .controlSize(.small)
+                    .buttonStyle(MeeqatSecondaryButtonStyle(compact: true, accent: true))
             }
         }
         .padding(10)
         .meeqatCard(elevated: true, radius: 12)
     }
 
-    // MARK: - 5. Themes
+    // MARK: - 5. Themes & macOS Window Layout
 
     private var themesSection: some View {
-        VStack(alignment: .leading, spacing: 14) {
+        VStack(alignment: .leading, spacing: 16) {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack {
+                    Text("macOS Window Layout")
+                        .font(MeeqatFonts.titleMedium())
+                        .foregroundStyle(MeeqatColors.champagneGold)
+                    Spacer()
+                    Text("Also in View menu (⌥⌘1–3)")
+                        .font(MeeqatFonts.labelSmall(11))
+                        .foregroundStyle(MeeqatColors.mutedIvory)
+                }
+
+                HStack(spacing: 10) {
+                    ForEach(DesktopLayoutStyle.allCases) { style in
+                        let active = store.settings.desktopLayoutStyle == style
+                        Button {
+                            withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                                store.updateSettings { $0.desktopLayoutStyle = style }
+                                if style != .minimalSanctuary {
+                                    store.zenModeEnabled = false
+                                }
+                            }
+                        } label: {
+                            VStack(alignment: .leading, spacing: 6) {
+                                HStack {
+                                    Image(systemName: style.systemImage)
+                                        .font(.system(size: 15, weight: .semibold))
+                                        .foregroundStyle(active ? MeeqatColors.champagneGold : MeeqatColors.mutedIvory)
+                                    Spacer()
+                                    if active {
+                                        Image(systemName: "checkmark.circle.fill")
+                                            .font(.system(size: 13))
+                                            .foregroundStyle(MeeqatColors.champagneGold)
+                                    }
+                                }
+                                Text(style.displayName)
+                                    .font(MeeqatFonts.titleMedium(13.5))
+                                    .foregroundStyle(active ? MeeqatColors.champagneGold : MeeqatColors.ivoryText)
+                                Text(style.subtitle)
+                                    .font(MeeqatFonts.labelSmall(10.5))
+                                    .foregroundStyle(MeeqatColors.mutedIvory)
+                                    .fixedSize(horizontal: false, vertical: true)
+                            }
+                            .padding(12)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .meeqatCard(elevated: active, highlighted: active, radius: 14)
+                        }
+                        .buttonStyle(.plain)
+                    }
+                }
+            }
+
+            Text(store.t("themes_title"))
+                .font(MeeqatFonts.titleMedium())
+                .foregroundStyle(MeeqatColors.champagneGold)
+
             HStack(spacing: 12) {
                 ForEach(TodayTheme.allCases) { theme in
                     let active = store.settings.todayTheme == theme
@@ -872,7 +929,7 @@ struct SettingsView: View {
                     let idx = order.firstIndex(of: previewThemePrayer) ?? 0
                     previewThemePrayer = order[(idx - 1 + order.count) % order.count]
                 } label: { Image(systemName: "chevron.left") }
-                .buttonStyle(.bordered)
+                .buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
                 Text(store.prayerName(previewThemePrayer))
                     .font(MeeqatFonts.titleMedium())
                     .foregroundStyle(MeeqatColors.ivoryText)
@@ -882,7 +939,7 @@ struct SettingsView: View {
                     let idx = order.firstIndex(of: previewThemePrayer) ?? 0
                     previewThemePrayer = order[(idx + 1) % order.count]
                 } label: { Image(systemName: "chevron.right") }
-                .buttonStyle(.bordered)
+                .buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
             }
             .padding(12).meeqatCard(radius: 14)
 
@@ -960,98 +1017,127 @@ struct SettingsView: View {
 
     private var updatesSection: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Meeqat \(GitHubReleaseClient.appVersion) · \(GitHubReleaseClient.defaultRepo)")
-                .font(MeeqatFonts.bodyMedium())
-                .foregroundStyle(MeeqatColors.mutedIvory)
-
-            Button {
-                store.checkForUpdatesNow()
-            } label: {
-                Label(store.t("check_updates"), systemImage: "arrow.clockwise")
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 6)
-            }
-            .buttonStyle(.borderedProminent)
-            .tint(MeeqatColors.champagneGold)
-            .foregroundStyle(MeeqatColors.obsidianDeep)
-
-            switch store.updaterState {
-            case .idle:
-                EmptyView()
-            case .checking:
-                HStack(spacing: 8) {
-                    ProgressView().controlSize(.small)
-                    Text(store.t("checking")).foregroundStyle(MeeqatColors.mutedIvory)
-                }
-            case .upToDate(let latest):
-                Text("\(store.t("up_to_date")) · \(latest)")
-                    .foregroundStyle(MeeqatColors.emeraldReady)
-            case .error(let msg):
-                Text(msg).foregroundStyle(MeeqatColors.coralAlert)
-            case .available(let rel):
-                VStack(alignment: .leading, spacing: 8) {
-                    Text("\(store.t("available")) · \(rel.tagName)")
-                        .font(MeeqatFonts.titleMedium()).foregroundStyle(MeeqatColors.champagneGold)
-                    if !rel.body.isEmpty {
-                        Text(String(rel.body.prefix(400)))
-                            .font(MeeqatFonts.labelSmall()).foregroundStyle(MeeqatColors.mutedIvory)
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 12) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        Text("Meeqat \(GitHubReleaseClient.appVersion)")
+                            .font(MeeqatFonts.titleMedium(15))
+                            .foregroundStyle(MeeqatColors.ivoryText)
+                        Text(GitHubReleaseClient.defaultRepo)
+                            .font(MeeqatFonts.labelSmall(11.5))
+                            .foregroundStyle(MeeqatColors.mutedIvory)
                     }
-                    Button(store.t("download_update")) { store.downloadUpdate(rel) }
-                        .buttonStyle(.borderedProminent)
-                        .tint(MeeqatColors.champagneGold)
-                        .foregroundStyle(MeeqatColors.obsidianDeep)
-                }
-                .padding(12).meeqatCard(elevated: true, radius: 14)
-            case .downloading(let rel, let dl, let total):
-                let pct = total > 0 ? Double(dl) / Double(total) : 0
-                VStack(alignment: .leading, spacing: 6) {
-                    Text("\(store.t("downloading")) \(rel.tagName)… \(Int(pct * 100))%")
-                        .foregroundStyle(MeeqatColors.champagneGold)
-                    ProgressView(value: pct).tint(MeeqatColors.champagneGold)
-                }
-            case .readyToInstall(let rel, let url, let verified):
-                VStack(alignment: .leading, spacing: 8) {
-                    Text(store.t(verified ? "checksum_ok" : "checksum_missing"))
-                        .foregroundStyle(verified ? MeeqatColors.emeraldReady : MeeqatColors.amberWarn)
-                    Button("\(store.t("install")) \(rel.tagName)") {
-                        NSWorkspace.shared.open(url)
+                    Spacer()
+                    Button {
+                        store.checkForUpdatesNow()
+                    } label: {
+                        Label(store.t("check_updates"), systemImage: "arrow.clockwise")
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(MeeqatColors.champagneGold)
-                    .foregroundStyle(MeeqatColors.obsidianDeep)
+                    .buttonStyle(MeeqatPrimaryButtonStyle(compact: false))
                 }
-            }
 
-            Picker(store.t("automatic_checks"), selection: Binding(
-                get: { store.settings.updateCheckInterval },
-                set: { interval in store.updateSettings { $0.updateCheckInterval = interval } }
-            )) {
-                ForEach(UpdateCheckInterval.allCases) { i in
-                    Text(store.t(i.labelKey)).tag(i)
+                switch store.updaterState {
+                case .idle:
+                    EmptyView()
+                case .checking:
+                    HStack(spacing: 8) {
+                        ProgressView().controlSize(.small)
+                        Text(store.t("checking")).font(MeeqatFonts.labelMedium()).foregroundStyle(MeeqatColors.mutedIvory)
+                    }
+                case .upToDate(let latest):
+                    HStack(spacing: 6) {
+                        Image(systemName: "checkmark.circle.fill")
+                            .font(.system(size: 13))
+                            .foregroundStyle(MeeqatColors.emeraldReady)
+                        Text("\(store.t("up_to_date")) · \(latest)")
+                            .font(MeeqatFonts.labelMedium())
+                            .foregroundStyle(MeeqatColors.emeraldReady)
+                    }
+                case .error(let msg):
+                    Text(msg)
+                        .font(MeeqatFonts.labelMedium())
+                        .foregroundStyle(MeeqatColors.coralAlert)
+                case .available(let rel):
+                    VStack(alignment: .leading, spacing: 10) {
+                        Rectangle().fill(MeeqatColors.hairline).frame(height: 1)
+                        Text("\(store.t("available")) · \(rel.tagName)")
+                            .font(MeeqatFonts.titleMedium()).foregroundStyle(MeeqatColors.champagneGold)
+                        if !rel.body.isEmpty {
+                            Text(String(rel.body.prefix(400)))
+                                .font(MeeqatFonts.labelSmall()).foregroundStyle(MeeqatColors.mutedIvory)
+                        }
+                        Button(store.t("download_update")) { store.downloadUpdate(rel) }
+                            .buttonStyle(MeeqatPrimaryButtonStyle(compact: false))
+                    }
+                case .downloading(let rel, let dl, let total):
+                    let pct = total > 0 ? Double(dl) / Double(total) : 0
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text("\(store.t("downloading")) \(rel.tagName)… \(Int(pct * 100))%")
+                            .font(MeeqatFonts.labelMedium())
+                            .foregroundStyle(MeeqatColors.champagneGold)
+                        ProgressView(value: pct).tint(MeeqatColors.champagneGold)
+                    }
+                case .readyToInstall(let rel, let url, let verified):
+                    VStack(alignment: .leading, spacing: 10) {
+                        Rectangle().fill(MeeqatColors.hairline).frame(height: 1)
+                        Text(store.t(verified ? "checksum_ok" : "checksum_missing"))
+                            .font(MeeqatFonts.labelMedium())
+                            .foregroundStyle(verified ? MeeqatColors.emeraldReady : MeeqatColors.amberWarn)
+                        Button("\(store.t("install")) \(rel.tagName)") {
+                            NSWorkspace.shared.open(url)
+                        }
+                        .buttonStyle(MeeqatPrimaryButtonStyle(compact: false))
+                    }
                 }
             }
-            .pickerStyle(.segmented)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .meeqatCard(radius: 16)
+
+            VStack(alignment: .leading, spacing: 10) {
+                Text(store.t("automatic_checks"))
+                    .font(MeeqatFonts.titleMedium(14))
+                    .foregroundStyle(MeeqatColors.ivoryText)
+                Picker("", selection: Binding(
+                    get: { store.settings.updateCheckInterval },
+                    set: { interval in store.updateSettings { $0.updateCheckInterval = interval } }
+                )) {
+                    ForEach(UpdateCheckInterval.allCases) { i in
+                        Text(store.t(i.labelKey)).tag(i)
+                    }
+                }
+                .labelsHidden()
+                .pickerStyle(.segmented)
+            }
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .meeqatCard(radius: 16)
 
             DisclosureGroup(store.t(showAdvancedUpdater ? "hide_advanced" : "advanced"), isExpanded: $showAdvancedUpdater) {
-                VStack(alignment: .leading, spacing: 8) {
+                VStack(alignment: .leading, spacing: 10) {
                     SecureField(store.t("github_token"), text: $patDraft)
                         .textFieldStyle(.roundedBorder)
-                    HStack {
+                    HStack(spacing: 8) {
                         Button(store.t("save_token")) {
                             store.saveGithubToken(patDraft)
                             patDraft = ""
                         }
+                        .buttonStyle(MeeqatPrimaryButtonStyle(compact: true))
                         .disabled(patDraft.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty)
                         if store.hasSavedToken {
                             Button(store.t("clear_token"), role: .destructive) {
                                 store.saveGithubToken("")
                             }
+                            .buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
                         }
                     }
                 }
                 .padding(.top, 8)
             }
             .foregroundStyle(MeeqatColors.champagneGold)
+            .padding(16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .meeqatCard(radius: 16)
         }
     }
 

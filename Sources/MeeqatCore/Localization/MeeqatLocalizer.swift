@@ -253,7 +253,9 @@ public enum MeeqatResources {
 
     public static func sceneURL(theme: TodayTheme, prayer: PrayerType) -> URL? {
         let stem = "\(theme.rawValue)_\(prayer.rawValue)"
-        return bundle.url(forResource: stem, withExtension: "webp", subdirectory: "Scenes")
+        return bundle.url(forResource: stem, withExtension: "jpg", subdirectory: "Scenes")
+            ?? bundle.url(forResource: stem, withExtension: "jpg")
+            ?? bundle.url(forResource: stem, withExtension: "webp", subdirectory: "Scenes")
             ?? bundle.url(forResource: stem, withExtension: "webp")
     }
 

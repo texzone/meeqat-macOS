@@ -16,7 +16,7 @@ public struct SkyAsset: Hashable, Codable, Sendable {
     }
 
     public var url: String {
-        "https://github.com/texzone/meeqat-android/releases/download/night-skies-v\(version)/\(name)"
+        "https://github.com/texzone/meeqat-macOS/releases/download/night-skies-mac-v\(version)/\(name)"
     }
 
     public func matches(fileURL: URL) -> Bool {
@@ -68,17 +68,17 @@ public enum SkyAlbum: String, CaseIterable, Codable, Hashable, Identifiable, Sen
     public var preview: SkyAsset {
         switch self {
         case .stargazing:
-            return SkyAsset(name: "stargazing-previews.webp", bytes: 564166, sha256: "ef7f77a7cae38714173a78b5ba7e5526e3171ab696c28f5f1bdbf3fc62afa0af", version: 2)
+            return SkyAsset(name: "stargazing-previews-mac.jpg", bytes: 835807, sha256: "204d3674c029cdf690f5fe78c523d7225c4365a6ee63a9bb4cacd777717fc25a", version: 1)
         case .cosmos:
-            return SkyAsset(name: "cosmos-previews.webp", bytes: 543904, sha256: "cf6d94405b813aaa0c7a2e0486d369098e231d2fae4fbd539e4dcec4abcf839a", version: 2)
+            return SkyAsset(name: "cosmos-previews-mac.jpg", bytes: 786498, sha256: "62eb73d85b90cfc03a7d4c003358c8599f8d32ff5990e574e9b80e95740704cd", version: 1)
         case .landscapes:
-            return SkyAsset(name: "landscapes-previews.webp", bytes: 526252, sha256: "a10fee3d250a84bf662856294454d2d1f591f864c768d78c2252935677f6a57a", version: 2)
+            return SkyAsset(name: "landscapes-previews-mac.jpg", bytes: 777140, sha256: "bfef48399ec17ebb0456b05ca91679c4dcda5f924b1eeb2b517b3dd8f02b45ed", version: 1)
         case .lights:
-            return SkyAsset(name: "lights-previews.webp", bytes: 704424, sha256: "683f0c9e9a1ba421853a7cbf856016a61026add8405d483ed507cb070c197bef", version: 2)
+            return SkyAsset(name: "lights-previews-mac.jpg", bytes: 1098661, sha256: "967ce8ea2b147ce0049a605d9eae67891ce042da5fc03dce452996e334fd0ca7", version: 1)
         case .dreams:
-            return SkyAsset(name: "dreams-previews.webp", bytes: 628230, sha256: "f0c88b366e1ec591d1eeef74b3f89911a78a6a086c6af88bb8d0f48f66a33bce", version: 2)
+            return SkyAsset(name: "dreams-previews-mac.jpg", bytes: 902497, sha256: "c6726e6fd283814ee427aecca38a394f983f783661ef5cc482956674cfa2a8af", version: 1)
         case .originals:
-            return SkyAsset(name: "previews-hd.webp", bytes: 473946, sha256: "1fad7d5ccdbbe74b6af0f45c680116ae47ecdcdb8a636053dd7d6248dc4b2741", version: 1)
+            return SkyAsset(name: "originals-previews-mac.jpg", bytes: 724185, sha256: "b460aef7b6491969ac24e0e220e0938408fd1aa4a4da0eaa7943cce3e32fe795", version: 1)
         }
     }
 
@@ -241,72 +241,76 @@ public enum NightSky: String, CaseIterable, Codable, Hashable, Identifiable, Sen
 
     public var asset: SkyAsset {
         switch self {
-        case .forestCanopy: return SkyAsset(name: rawValue, bytes: 4619258, sha256: "0e85396b6f242293e46979ea441066b6e89bc8b85a22c9d85e7edbdc88802584", version: 2)
-        case .perseids: return SkyAsset(name: rawValue, bytes: 3808350, sha256: "ffd994adb0c86a913da010a8ffb39db393e66ec48e63a9d22f4e0ba0d7f0eefb", version: 2)
-        case .starTrails: return SkyAsset(name: rawValue, bytes: 4319268, sha256: "9bfe4c47c45bde766a088d5900941e770c1239cec986b8d335d37d61401c4fa3", version: 2)
-        case .polarNight: return SkyAsset(name: rawValue, bytes: 3067920, sha256: "e89ae8eb09afe23674bbe31410a98e4a9bb484d57adcb84f794a187f9ec2b61d", version: 2)
-        case .radioSilence: return SkyAsset(name: rawValue, bytes: 3769022, sha256: "55c5dbdfc9e9fcfcaab992afe43fba8640f213969a1b88817465e74773fcc11e", version: 2)
-        case .lightPillars: return SkyAsset(name: rawValue, bytes: 3077314, sha256: "6ddd01c16ac5208631aa2b6e96ea1f84ef76bc0cd81b23240b8420a56afb2ba3", version: 2)
-        case .midnightSpires: return SkyAsset(name: rawValue, bytes: 3764586, sha256: "7b60d22ee3132393ab88f85fab71e09b143ad91bf7d05b82bf53dc8f29b5a794", version: 2)
-        case .theCrossing: return SkyAsset(name: rawValue, bytes: 4239704, sha256: "87bacf3c8c7d5e5c88f4e941bcb8665693d8d91168f8818ade191b78b6e35aba", version: 2)
-        case .hiddenLagoon: return SkyAsset(name: rawValue, bytes: 4027680, sha256: "cf235aa70076b643a25b9ac2cc84c81a7f9c8210b7addbf3afd7647d1b47828c", version: 2)
-        case .blueHour: return SkyAsset(name: rawValue, bytes: 2450708, sha256: "701d8a3472b9fbe2d056e4499f71e530d9fcfa2d115df67f6de2366ecad01764", version: 2)
-        case .violetDust: return SkyAsset(name: rawValue, bytes: 3621384, sha256: "ebadd9610848aecd51d2b60b5fe1afac7a88749b261b5f76f12e8e839d6c89bd", version: 2)
-        case .veilOfStars: return SkyAsset(name: rawValue, bytes: 3980700, sha256: "f6902c76e90414fdbe584913918141bd7ed1fbc6d4d290b37bfe143e45ad0cb5", version: 2)
-        case .celestialAtlas: return SkyAsset(name: rawValue, bytes: 4282920, sha256: "b06f46e79f48bf10aa0fa0dd750c9e0bf0d0229aaea41aeddd618d445e0ca514", version: 2)
-        case .theRift: return SkyAsset(name: rawValue, bytes: 4686304, sha256: "fbeb743c6eb1c9eb1efe019ffd9ef079b71d8db5c0338698f8cbf05b235d87b1", version: 2)
-        case .solarWind: return SkyAsset(name: rawValue, bytes: 3149822, sha256: "fc754ebefa859f471fe1efadcda2a809cf2243915555ee96ae706b5d6955ad57", version: 2)
-        case .pillarsOfLight: return SkyAsset(name: rawValue, bytes: 3431832, sha256: "5cd0c3b8365d509656757a30c4684615aa62e3fa8e5e4b2063314dccdcc862f2", version: 2)
-        case .stardust: return SkyAsset(name: rawValue, bytes: 3708628, sha256: "75a5f530231c9ee59af1ff88784131930dcfcb008a5c57df6ba6c3e0474df83f", version: 2)
-        case .starCluster: return SkyAsset(name: rawValue, bytes: 3373984, sha256: "384dd9fe18b25c7fc953c5979cbe6b6a715c5941a8cf605049fb9c15c1d3ca3a", version: 2)
-        case .shootingStar: return SkyAsset(name: rawValue, bytes: 3555880, sha256: "16676c65b5d9109b0d147b3384bef58cc8860e06182494d78926bbc13684fb50", version: 2)
-        case .afterglow: return SkyAsset(name: rawValue, bytes: 3559244, sha256: "26ce22b71fef1002fdfdcfea314fa1b0f10b2c89a6d387fb7878e8c8144385b7", version: 2)
-        case .violetSummit: return SkyAsset(name: rawValue, bytes: 3050718, sha256: "c1b878c82b47f8c83f5411a39802feb2c22ff0ba4fc57ebacb89ac6e5258023a", version: 2)
-        case .blueGlacier: return SkyAsset(name: rawValue, bytes: 2664410, sha256: "247a15cc8e1f8c2fb922516e453fd07d1a8654b7eb324c7005b9bdd0cf7273e7", version: 2)
-        case .inkPeaks: return SkyAsset(name: rawValue, bytes: 3983352, sha256: "97a1fbf42fdc4d62734e1032f5081a686d0582f571bec8079a5e2015737e2d66", version: 2)
-        case .fireRidge: return SkyAsset(name: rawValue, bytes: 3284416, sha256: "514ce64e9baebcb4ebbe0fc9812cd65a49554cfe2714627cecb5a85acf17a40e", version: 2)
-        case .snowPines: return SkyAsset(name: rawValue, bytes: 4575624, sha256: "a6f4c667bde9d2c1848c936a53628aa4096a44ba5c9e6723c00928b5696a30c4", version: 2)
-        case .stormPass: return SkyAsset(name: rawValue, bytes: 3039432, sha256: "be92b743dff94f56ac64ff5e47a90e926277fd08eb3f8fa85b6bfc3921a9ec60", version: 2)
-        case .stoneArch: return SkyAsset(name: rawValue, bytes: 3254632, sha256: "5f780b489aadd5f15ef97a6998a084469272c4cc907f98a4278eddbff130c6de", version: 2)
-        case .silkDunes: return SkyAsset(name: rawValue, bytes: 2668860, sha256: "bda26fb9adc8a0736a0d30ab16a3ac161a43f420dd7742977e50cf39449b65ce", version: 2)
-        case .sapphireCurl: return SkyAsset(name: rawValue, bytes: 3694290, sha256: "95ec77967c37def9f29be5d976a3614795dac5060747a36782c816bd1cd5c7a3", version: 2)
-        case .thunderhead: return SkyAsset(name: rawValue, bytes: 2775412, sha256: "d7075c00c805e1b6ae42329502480f7a452a84fd0b033d3b28a2726fba584831", version: 2)
-        case .azureMosque: return SkyAsset(name: rawValue, bytes: 3345640, sha256: "7ac7fcd92745323e4fc3a54373b3078792489c346e9a3ab24c6690a5ad43e78b", version: 2)
-        case .nightTrain: return SkyAsset(name: rawValue, bytes: 3561444, sha256: "e137193d7dadec27b87f7b82ab11b5eb8ec284e765ece63551b64fd4f005eff3", version: 2)
-        case .starCourt: return SkyAsset(name: rawValue, bytes: 4259246, sha256: "9462e421439c176b4ea25e3159613e7eb79a73bb878a827fc05427899d7ae897", version: 2)
-        case .nightPassage: return SkyAsset(name: rawValue, bytes: 2907582, sha256: "24304f6f373aff4e2de698e79da4fbc2f1bad5433d9b4bb5b30acc550c5d8d50", version: 2)
-        case .winterMinaret: return SkyAsset(name: rawValue, bytes: 4217300, sha256: "1b82fe637836efbb02cda43a2080fa3ec77d5476b8c922a0731afb02e38d5da6", version: 2)
-        case .lanternValley: return SkyAsset(name: rawValue, bytes: 4157058, sha256: "5ee4f9e65c2c79298ae60b11deb16c69375c50c8a6a1d288b7e6c9319d584467", version: 2)
-        case .rainCity: return SkyAsset(name: rawValue, bytes: 3750462, sha256: "94ac4feb6ac50a2a9277dd7228fc509ebef546dec17ce253c97422c7a7761fdf", version: 2)
-        case .stormBeacon: return SkyAsset(name: rawValue, bytes: 4067288, sha256: "74427c1dda2988bdf054b2a28585170fb72c2a33a5d56bb2ec969e0edcaeb7d0", version: 2)
-        case .lanternDrift: return SkyAsset(name: rawValue, bytes: 3006196, sha256: "7f748fcf11734b722061b85cfdacbc4df7bdc6bdab399799a75459c8ff69c33b", version: 2)
-        case .wisteria: return SkyAsset(name: rawValue, bytes: 4262552, sha256: "df9a498234182fe19b4b9347dd16a14062abafe03dc0127d01cd9f03c92ac7c6", version: 2)
-        case .starfall: return SkyAsset(name: rawValue, bytes: 4573874, sha256: "ad1e69e15a61a8a9ef31ccce0f41473d54cc34a476de42487538c9fdf10d4c0a", version: 2)
-        case .skyGate: return SkyAsset(name: rawValue, bytes: 2862132, sha256: "d82d1d3b26af32f416ac1a544e5b4f2ca3ea55fb084ea70f94b31a635abd6cf4", version: 2)
-        case .midnightQuartz: return SkyAsset(name: rawValue, bytes: 4343210, sha256: "75ee7cbb6913fb811bf037e8ee5c1fd2c6b558efdd24cec22cf2c52bac160364", version: 2)
-        case .skyRiver: return SkyAsset(name: rawValue, bytes: 3093744, sha256: "0b154e76e911fd712483d0bbdcf4853fae9b3661ab03e3036dde69c3a96b18e6", version: 2)
-        case .cloudPalace: return SkyAsset(name: rawValue, bytes: 3404088, sha256: "f2515ba30604d73b976caa39a9753bf905a340a7f73ae80c596990bf6ea86d39", version: 2)
-        case .starCaravan: return SkyAsset(name: rawValue, bytes: 3337280, sha256: "885eb8ef4e1b4a6078ef09283c0cf5671447ed9f6419a2515666a367e3ab2da7", version: 2)
-        case .violetCurrent: return SkyAsset(name: rawValue, bytes: 2640832, sha256: "c0d2833ba72f6d269fef791fb6ac0aaff0b7247b6c6766690ce828403b97d1b1", version: 2)
-        case .skyIslands: return SkyAsset(name: rawValue, bytes: 3479744, sha256: "80a7cd44a6ccb19ffa87604e270c49c06025edcd855505f22998a8af5581ae6a", version: 2)
-        case .crystalLibrary: return SkyAsset(name: rawValue, bytes: 4403370, sha256: "9f24cc3f986e02c7a14ece479390a20a06248bf8cf3ab2d9560f5e306629afd8", version: 2)
-        case .cloudFalls: return SkyAsset(name: rawValue, bytes: 3707012, sha256: "6e6d0dfd0ad25ee0513e9951220a088aceefc8d93edf7ec2a2554e63e5070b9a", version: 2)
-        case .aurora: return SkyAsset(name: rawValue, bytes: 2530564, sha256: "1cc1f9573d147a3f9640221e8c756a866c98221ee7428347bcbb955fe20fb627", version: 1)
-        case .eclipse: return SkyAsset(name: rawValue, bytes: 1791960, sha256: "1d6039ce2f0c81922692e6abc9722f4406300391a5cf677d7042fbd322d667ca", version: 1)
-        case .dunes: return SkyAsset(name: rawValue, bytes: 2773870, sha256: "da5a240db8fa7b943b12e8927036fccd6e88a1cbdd2a414477273816ed744ea3", version: 1)
-        case .sanctuary: return SkyAsset(name: rawValue, bytes: 3295388, sha256: "048288fc7660acec0abaa13719708b23f9ffe5714f5447c83121ff10c0299dfb", version: 1)
-        case .andromeda: return SkyAsset(name: rawValue, bytes: 2656344, sha256: "cf275a49d1f35f525f7a9c748d0acd8e94ca355bbb926ad2c621f68e9c5bf563", version: 1)
-        case .earthrise: return SkyAsset(name: rawValue, bytes: 2358794, sha256: "c0db521c5525f8ea63e14f4dfe1cbd617419f4736d60ce68a43de6f1fe690981", version: 1)
-        case .nebula: return SkyAsset(name: rawValue, bytes: 2678348, sha256: "4277c1697a07fd0594fd5258fdc1f745559fd834ae26f8739950945ef086dc6c", version: 1)
-        case .comet: return SkyAsset(name: rawValue, bytes: 2621232, sha256: "4d7b09e704813c394a28f8bf44be271baad5c509d31f7ad77851ce071766f654", version: 1)
-        case .rings: return SkyAsset(name: rawValue, bytes: 1993726, sha256: "c1bcfc666501ffefd5a185fbf8c5fdc89bf9c34cfa27b4ae67f43ceb5f02ae3e", version: 1)
-        case .tide: return SkyAsset(name: rawValue, bytes: 3199916, sha256: "1392425e9262c4edec05769dc4254b501d42a1b9460956aa3f83a6abd7b4f930", version: 1)
+        case .forestCanopy: return SkyAsset(name: "forest-canopy-mac-4k.jpg", bytes: 3887791, sha256: "a3bf2481def6f9e24f01d64a4e2fe5ed9e410d39827cae927f85194dfe498466", version: 1)
+        case .perseids: return SkyAsset(name: "perseids-mac-4k.jpg", bytes: 3264628, sha256: "eef08f4d76ef62aca6e0a7354a9ca713194fecc374562e646549c0236ddfa7a4", version: 1)
+        case .starTrails: return SkyAsset(name: "star-trails-mac-4k.jpg", bytes: 4162975, sha256: "872c1ed1ba9105bdfe9604ecc89a03d49b61c07a5196dbb2fcfd9e1871942c32", version: 1)
+        case .polarNight: return SkyAsset(name: "polar-night-mac-4k.jpg", bytes: 2403321, sha256: "2322468e6078b49b9adf73282713d9a57a0611c65cc6313974fba8d329c0ac3d", version: 1)
+        case .radioSilence: return SkyAsset(name: "radio-silence-mac-4k.jpg", bytes: 2485122, sha256: "51abc19d31962edaebb2d493e4c4136d11d04940aa43e5e59bcb4d6b32b08da3", version: 1)
+        case .lightPillars: return SkyAsset(name: "light-pillars-mac-4k.jpg", bytes: 2105942, sha256: "18b103d5ad76955c0977760447a1c73152a24d65231388ceebad704ed1624dd7", version: 1)
+        case .midnightSpires: return SkyAsset(name: "midnight-spires-mac-4k.jpg", bytes: 3189915, sha256: "6dbb3669fdb544302d815fd5ebc90fd1ef4d4a499670cac7a505ab7c185f24fe", version: 1)
+        case .theCrossing: return SkyAsset(name: "the-crossing-mac-4k.jpg", bytes: 3582652, sha256: "8ee655eb0896ab4396cc51412f6079d6da5216b6d93a861752e5892fa579fbed", version: 1)
+        case .hiddenLagoon: return SkyAsset(name: "hidden-lagoon-mac-4k.jpg", bytes: 3390575, sha256: "4d191f35764e12193fdf84955b516e962a713fd1a7d5ffca622a132dad456398", version: 1)
+        case .blueHour: return SkyAsset(name: "blue-hour-mac-4k.jpg", bytes: 1561951, sha256: "f7446b01a03f863d0509ada62d21c119bfd00e5f9ddade0460607648c9609b7d", version: 1)
+        case .violetDust: return SkyAsset(name: "violet-dust-mac-4k.jpg", bytes: 2624112, sha256: "ffa8a85fa09c15ed0498c1aeb3dc201bf30f3826d3e90cf44d9ff6274febf5fc", version: 1)
+        case .veilOfStars: return SkyAsset(name: "veil-of-stars-mac-4k.jpg", bytes: 2960295, sha256: "6e68ec608e818f5cf235d3b93d8be14f1ec3c388e13bbf91611414abd1a15f0b", version: 1)
+        case .celestialAtlas: return SkyAsset(name: "celestial-atlas-mac-4k.jpg", bytes: 3563750, sha256: "97c2c662ca2eeec83ac8f27bb206ec12342fca216a4d08100f402af5f206c27e", version: 1)
+        case .theRift: return SkyAsset(name: "the-rift-mac-4k.jpg", bytes: 3581273, sha256: "9f9075021ae294e1af48b05ae746e7b4ca2cc39b93f10a13b7cc8610e2fe6e33", version: 1)
+        case .solarWind: return SkyAsset(name: "solar-wind-mac-4k.jpg", bytes: 2122251, sha256: "dfcbc5e60594e2fccbc0f68628485666578100f00f4d275e4624f2613f25c695", version: 1)
+        case .pillarsOfLight: return SkyAsset(name: "pillars-of-light-mac-4k.jpg", bytes: 2606214, sha256: "03881cc182ccb130554132033e9a29c403bb812f81a6ad0731d761edb1a71dc8", version: 1)
+        case .stardust: return SkyAsset(name: "stardust-mac-4k.jpg", bytes: 2573571, sha256: "a6e7ead7ae46c6882b9f62057e5bd8af0e4ade0564ad900ef5585eab2cfdf3bd", version: 1)
+        case .starCluster: return SkyAsset(name: "star-cluster-mac-4k.jpg", bytes: 1906414, sha256: "cf51e0599ae6caec1ab5d01693f72f960f606c6e2adfd41279d84bb3796eee27", version: 1)
+        case .shootingStar: return SkyAsset(name: "shooting-star-mac-4k.jpg", bytes: 2537334, sha256: "2f59c9a15269c87f81cb5ec9dffa7b796f16ae6695fba2831893ae2807371b59", version: 1)
+        case .afterglow: return SkyAsset(name: "afterglow-mac-4k.jpg", bytes: 2521155, sha256: "4a21d90e28be03bc0b78df188009c4cbf780eb8d6a26a50f7b3009c84e394522", version: 1)
+        case .violetSummit: return SkyAsset(name: "violet-summit-mac-4k.jpg", bytes: 2241441, sha256: "6d51686289c693cc033e3f7633dd4105a6ef12f65fbf48c0a517f324046504a7", version: 1)
+        case .blueGlacier: return SkyAsset(name: "blue-glacier-mac-4k.jpg", bytes: 2561276, sha256: "ee36082ebb2d506321e94eb1d4632ee69cfc8322ad8a0ed2eca81a5105e24e23", version: 1)
+        case .inkPeaks: return SkyAsset(name: "ink-peaks-mac-4k.jpg", bytes: 3198155, sha256: "382b06e084d48bb91dc865580c6accfcb624d290906874e38596c47c1433c6f8", version: 1)
+        case .fireRidge: return SkyAsset(name: "fire-ridge-mac-4k.jpg", bytes: 2250747, sha256: "726cbc0acc79884df24da47ac64efea292966264994fac687d84b31e6792fcc5", version: 1)
+        case .snowPines: return SkyAsset(name: "snow-pines-mac-4k.jpg", bytes: 5025449, sha256: "9c0d3222a417f820474ef560a15307d66c70e01ce91a00460978b5dbbabb5095", version: 1)
+        case .stormPass: return SkyAsset(name: "storm-pass-mac-4k.jpg", bytes: 2608766, sha256: "e01edbc4f6e1922a9b94eb905505f58f7d7f419ea2eb088948ca204b20634b49", version: 1)
+        case .stoneArch: return SkyAsset(name: "stone-arch-mac-4k.jpg", bytes: 2382642, sha256: "9996582c576aea5792d6e06791ec25e9a7cd7e65abeebaad59211078595fd9ba", version: 1)
+        case .silkDunes: return SkyAsset(name: "silk-dunes-mac-4k.jpg", bytes: 1715555, sha256: "252e2c1284fb8fea8220d0f70d63acebc61b997b8edb3f3690bd573b5f24b62d", version: 1)
+        case .sapphireCurl: return SkyAsset(name: "sapphire-curl-mac-4k.jpg", bytes: 2535866, sha256: "38a12f8186b53a6fb13b67ac74878e164207f978f366b1ef6fc77446aedd060f", version: 1)
+        case .thunderhead: return SkyAsset(name: "thunderhead-mac-4k.jpg", bytes: 1887892, sha256: "b712eac45b6c6c2c9549e79c8b906a48a7d014f0d8ff1db2c775c435d1bc7157", version: 1)
+        case .azureMosque: return SkyAsset(name: "azure-mosque-mac-4k.jpg", bytes: 2345191, sha256: "e86936fd64dc69b787521d1e9da6e6ed31eba4eb82f3afc797745bf39768b3c1", version: 1)
+        case .nightTrain: return SkyAsset(name: "night-train-mac-4k.jpg", bytes: 3303179, sha256: "1671789a1f1e938acdf8c0578345b3f910f828a203921978ffceac4b0005d92d", version: 1)
+        case .starCourt: return SkyAsset(name: "star-court-mac-4k.jpg", bytes: 5070330, sha256: "051282ec6dc431fc545dba3e7c4545ad99a048c8912dcdce5da1d9a40023639b", version: 1)
+        case .nightPassage: return SkyAsset(name: "night-passage-mac-4k.jpg", bytes: 2385249, sha256: "362638f3b2f5009c42c48157879eaa0ce42965e372a1904d880c412b74162cf7", version: 1)
+        case .winterMinaret: return SkyAsset(name: "winter-minaret-mac-4k.jpg", bytes: 4280020, sha256: "bf550f70b4b043d22f12c0f2f213fef08f8eb38f19310dbe36c201a37b16f1b5", version: 1)
+        case .lanternValley: return SkyAsset(name: "lantern-valley-mac-4k.jpg", bytes: 4598301, sha256: "cbfdb493e27246eae78b9814838ec5943c7824c0e8ebd748e96c7a0f279b96af", version: 1)
+        case .rainCity: return SkyAsset(name: "rain-city-mac-4k.jpg", bytes: 3508582, sha256: "01d81fbb3ba0214439e5ef213f617bd1456c9901c57ea73cb02d84a8ecef7274", version: 1)
+        case .stormBeacon: return SkyAsset(name: "storm-beacon-mac-4k.jpg", bytes: 3562535, sha256: "fe7dc43f622ad48a2bc3230fb9fc672d2adf7c1873ac880b033ce3625fa39805", version: 1)
+        case .lanternDrift: return SkyAsset(name: "lantern-drift-mac-4k.jpg", bytes: 2384413, sha256: "f7c1de9adc5487a761142da1a66772ce940ad5ea19a110866b72ba2d69db17e6", version: 1)
+        case .wisteria: return SkyAsset(name: "wisteria-mac-4k.jpg", bytes: 4760506, sha256: "c5ef918f1c60a3854156169452183ec4e55dc1ee419d632883b280465cef34e8", version: 1)
+        case .starfall: return SkyAsset(name: "starfall-mac-4k.jpg", bytes: 3674413, sha256: "1fc4828dc0c8584fb69cba73efc9efcb0da2b2626427dac86ac7469e4ec73f3d", version: 1)
+        case .skyGate: return SkyAsset(name: "sky-gate-mac-4k.jpg", bytes: 1987299, sha256: "aa0daf262cb417eba653b54e162cec24a210f87578d1b2accb1c1da0fa07c722", version: 1)
+        case .midnightQuartz: return SkyAsset(name: "midnight-quartz-mac-4k.jpg", bytes: 3743773, sha256: "77f22c6030cd6eaf8afe2fee570698ba4fbfbec2ded0f891690ff6ab39e1a8cd", version: 1)
+        case .skyRiver: return SkyAsset(name: "sky-river-mac-4k.jpg", bytes: 2375216, sha256: "c9a419d7d4fcae8b718f0b008cc119540fbce540ba94a828a8abcac4b0f34424", version: 1)
+        case .cloudPalace: return SkyAsset(name: "cloud-palace-mac-4k.jpg", bytes: 3321610, sha256: "77c6bab17c8afc50fb4d9ee24f382669a191ba561f9faf828d9d1c930ced227c", version: 1)
+        case .starCaravan: return SkyAsset(name: "star-caravan-mac-4k.jpg", bytes: 2573237, sha256: "e1d86a927ca5ba10eb57a2eb73ec5c882c9592541a4a22814d9e9482f662efeb", version: 1)
+        case .violetCurrent: return SkyAsset(name: "violet-current-mac-4k.jpg", bytes: 2187938, sha256: "99ff0b3ef1f002932465a0c14cd48e7c7c6b36192c42c67dfca878957d260f63", version: 1)
+        case .skyIslands: return SkyAsset(name: "sky-islands-mac-4k.jpg", bytes: 2682713, sha256: "43becdd1579b91300ea92905a63d0755fad2df1c79343c16a6c992beb395cd30", version: 1)
+        case .crystalLibrary: return SkyAsset(name: "crystal-library-mac-4k.jpg", bytes: 4839563, sha256: "026eed81c9125f855081799efa222f4eb0418711fad73d9bfd4488f24a966d6a", version: 1)
+        case .cloudFalls: return SkyAsset(name: "cloud-falls-mac-4k.jpg", bytes: 2601384, sha256: "2c857cc111089e75cdbd0dc68e49a1fc1bede6b8efd7f59975f0a0632d5945d2", version: 1)
+        case .aurora: return SkyAsset(name: "aurora-mac-4k.jpg", bytes: 2652210, sha256: "ec97c8b74c1ab20d4e921bb1e6c5e008ec5c9447d25d10544d79ae553d328765", version: 1)
+        case .eclipse: return SkyAsset(name: "eclipse-mac-4k.jpg", bytes: 1623056, sha256: "1a3ceff570f1797b47f4aa45c2a51a3b43f8acd2ec1557fdd485462e951036b7", version: 1)
+        case .dunes: return SkyAsset(name: "dunes-mac-4k.jpg", bytes: 2154310, sha256: "86a40bf472d39a61003bcd38c8d07678e16c051c76ca2c4926869d75a848a5fa", version: 1)
+        case .sanctuary: return SkyAsset(name: "sanctuary-mac-4k.jpg", bytes: 3653800, sha256: "1f88fb4ce4c2c2ddfecb6381c18b8fab1b43fbc85d6aec632e137566e3a8df8b", version: 1)
+        case .andromeda: return SkyAsset(name: "andromeda-mac-4k.jpg", bytes: 2347753, sha256: "4b979bcce721c4d539b6cff983f2f8cfd68b949b40807b313fa0410206c30677", version: 1)
+        case .earthrise: return SkyAsset(name: "earthrise-mac-4k.jpg", bytes: 2099515, sha256: "097385effec880266b755b16f7c94d605eba3d37cafe6ea03dcb3904c377e6c0", version: 1)
+        case .nebula: return SkyAsset(name: "nebula-mac-4k.jpg", bytes: 2503245, sha256: "3ddd8a1f8cd186cf7d122ab114b19077fa4699b1a89997a5e2077801131b8ab4", version: 1)
+        case .comet: return SkyAsset(name: "comet-mac-4k.jpg", bytes: 2063346, sha256: "2d73c62f06d7036a3e106c6b079a16f64d1f18b043b5edfe82947631dd002d27", version: 1)
+        case .rings: return SkyAsset(name: "rings-mac-4k.jpg", bytes: 1492559, sha256: "bd6cf81ee069d571cc8ced4d06b34ece9835f69a6e8ac149b3f1dc916a58869e", version: 1)
+        case .tide: return SkyAsset(name: "tide-mac-4k.jpg", bytes: 3487111, sha256: "2aa27b58d8bc5ced38950057f8bf6092a9a69b93a33f3ac1e8ef29a9d78afc89", version: 1)
         }
     }
 
     public static func fromAssetName(_ name: String?) -> NightSky? {
         guard let name else { return nil }
-        return allCases.first { $0.asset.name == name || $0.asset.name.replacingOccurrences(of: "-hd.webp", with: ".webp") == name }
+        return allCases.first {
+            $0.asset.name == name
+                || $0.rawValue == name
+                || $0.rawValue.replacingOccurrences(of: "-hd.webp", with: ".webp") == name
+        }
     }
 }
 

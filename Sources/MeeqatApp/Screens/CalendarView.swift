@@ -11,6 +11,7 @@ private struct MonthScheduleBlock: Identifiable {
 
 struct CalendarView: View {
     @EnvironmentObject var store: MeeqatStore
+    @Environment(\.meeqatGlassBackdrop) private var glassBackdrop
     @State private var blocks: [MonthScheduleBlock] = []
     @State private var showSyncSheet: Bool = false
 
@@ -35,32 +36,27 @@ struct CalendarView: View {
                 } label: {
                     Label("CSV", systemImage: "doc.text")
                 }
-                .buttonStyle(.bordered)
-                .tint(MeeqatColors.champagneGold)
+                .buttonStyle(MeeqatSecondaryButtonStyle(compact: true, accent: true))
 
                 Button {
                     store.exportPdfInteractive()
                 } label: {
                     Label("PDF", systemImage: "doc.richtext")
                 }
-                .buttonStyle(.bordered)
-                .tint(MeeqatColors.champagneGold)
+                .buttonStyle(MeeqatSecondaryButtonStyle(compact: true, accent: true))
 
                 Button {
                     showSyncSheet = true
                 } label: {
                     Label(store.t("sync"), systemImage: "calendar.badge.plus")
-                        .fontWeight(.semibold)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(MeeqatColors.champagneGold)
-                .foregroundStyle(MeeqatColors.obsidianDeep)
+                .buttonStyle(MeeqatPrimaryButtonStyle(compact: true))
             }
             .padding(.horizontal, 22)
             .padding(.vertical, 14)
-            .background(MeeqatColors.obsidianDeep)
+            .background(glassBackdrop ? Color.clear : MeeqatColors.obsidianDeep)
 
-            Divider().overlay(MeeqatColors.subtleBorder)
+            Rectangle().fill(MeeqatColors.hairline).frame(height: 1)
 
             ScrollView {
                 LazyVStack(spacing: 16) {
@@ -71,7 +67,7 @@ struct CalendarView: View {
                 .padding(22)
             }
         }
-        .background(MeeqatColors.obsidianDeep)
+        .background(glassBackdrop ? Color.clear : MeeqatColors.obsidianDeep)
         .task(id: "\(store.settings.location.name)|\(store.settings.calculationMethod.rawValue)|\(store.settings.madhab.rawValue)|\(store.settings.hijri.mode.rawValue)|\(store.settings.hijri.dayOffset)|\(store.languageCode ?? "")") {
             buildBlocks()
         }
@@ -256,13 +252,13 @@ struct CalendarSyncSheetView: View {
             .tint(MeeqatColors.champagneGold)
 
             HStack {
-                Button(store.t("cancel"), action: onDismiss).buttonStyle(.bordered)
+                Button(store.t("cancel"), action: onDismiss).buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
                 if store.hasSyncedCalendar {
                     Button(store.t("remove_calendar"), role: .destructive) {
                         store.removeAppleCalendar()
                         onDismiss()
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
                 }
                 Spacer()
                 Button(store.t("add_calendar")) {
@@ -273,9 +269,8 @@ struct CalendarSyncSheetView: View {
                     )
                     onDismiss()
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(MeeqatColors.champagneGold)
-                .foregroundStyle(MeeqatColors.obsidianDeep)
+                .buttonStyle(MeeqatPrimaryButtonStyle(compact: false))
+                .opacity(selectedPrayers.isEmpty ? 0.45 : 1.0)
                 .disabled(selectedPrayers.isEmpty)
             }
         }

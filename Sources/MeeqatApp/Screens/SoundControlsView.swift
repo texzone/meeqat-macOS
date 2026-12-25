@@ -150,13 +150,11 @@ struct AlarmSoundSelectionSheet: View {
                     .font(MeeqatFonts.headlineSerif(24))
                     .foregroundStyle(MeeqatColors.ivoryText)
                 Spacer()
-                Button(store.t("cancel"), action: onClose).buttonStyle(.bordered)
+                Button(store.t("cancel"), action: onClose).buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
                 Button(store.t("save")) {
                     onSave(selectedSound, duration)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(MeeqatColors.champagneGold)
-                .foregroundStyle(MeeqatColors.obsidianDeep)
+                .buttonStyle(MeeqatPrimaryButtonStyle(compact: true))
             }
             .padding(16)
 
@@ -508,13 +506,11 @@ struct NotificationSoundSelectionSheet: View {
                     .font(MeeqatFonts.headlineSerif(24))
                     .foregroundStyle(MeeqatColors.ivoryText)
                 Spacer()
-                Button(store.t("cancel"), action: onClose).buttonStyle(.bordered)
+                Button(store.t("cancel"), action: onClose).buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
                 Button(store.t("save")) {
                     onSave(selectedSound, isMuted, duration)
                 }
-                .buttonStyle(.borderedProminent)
-                .tint(MeeqatColors.champagneGold)
-                .foregroundStyle(MeeqatColors.obsidianDeep)
+                .buttonStyle(MeeqatPrimaryButtonStyle(compact: true))
             }
             .padding(16)
 
@@ -690,7 +686,7 @@ struct AudioClipEditorSheet: View {
                     store.previewPlayer.stop()
                     onClose()
                 }
-                .buttonStyle(.bordered)
+                .buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
             }
             .padding(16)
 
@@ -722,14 +718,14 @@ struct AudioClipEditorSheet: View {
                         } label: {
                             Label(store.t(zoomed ? "clip_zoom_out" : "clip_zoom_in"), systemImage: zoomed ? "minus.magnifyingglass" : "plus.magnifyingglass")
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
                         .disabled(!zoomed && selection.zoomWindow(total: total) == full)
 
                         Button(store.t("clip_reset")) {
                             store.previewPlayer.stop()
                             startMs = 0; endMs = total; zoomStartMs = 0; zoomEndMs = total
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
                         .disabled(selection == full)
                     }
 
@@ -863,7 +859,7 @@ struct AudioClipEditorSheet: View {
                         } label: {
                             Image(systemName: "backward.end.fill")
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(MeeqatSecondaryButtonStyle(compact: false))
 
                         Button {
                             if selPlaying {
@@ -877,11 +873,8 @@ struct AudioClipEditorSheet: View {
                         } label: {
                             Label(store.t(selPlaying ? "clip_pause" : "clip_play"), systemImage: selPlaying ? "pause.fill" : "play.fill")
                                 .frame(maxWidth: .infinity)
-                                .padding(.vertical, 6)
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(MeeqatColors.obsidianElevated)
-                        .foregroundStyle(MeeqatColors.ivoryText)
+                        .buttonStyle(MeeqatSecondaryButtonStyle(compact: false, accent: selPlaying))
 
                         Toggle(isOn: $loopSelection) {
                             Image(systemName: "repeat")
@@ -909,13 +902,9 @@ struct AudioClipEditorSheet: View {
                         onSave(selection)
                     } label: {
                         Text("\(store.t("clip_save")) · \(FormattingHelpers.clipTime(selection.lengthMs))")
-                            .font(MeeqatFonts.labelLarge())
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 8)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(MeeqatColors.champagneGold)
-                    .foregroundStyle(MeeqatColors.obsidianDeep)
+                    .buttonStyle(MeeqatPrimaryButtonStyle(compact: false))
                 }
                 .padding(20)
             } else if loadError {
@@ -981,8 +970,7 @@ struct AudioClipEditorSheet: View {
                     .font(MeeqatFonts.labelSmall())
                     .frame(maxWidth: .infinity)
             }
-            .buttonStyle(.bordered)
-            .tint(MeeqatColors.champagneGold)
+            .buttonStyle(MeeqatSecondaryButtonStyle(compact: true, accent: true))
         }
         .padding(12)
         .frame(maxWidth: .infinity)

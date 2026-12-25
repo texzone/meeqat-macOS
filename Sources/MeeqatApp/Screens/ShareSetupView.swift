@@ -63,15 +63,13 @@ struct ShareSetupView: View {
                 Button(store.t("share_select_all")) {
                     shareSelection = ShareCategory.allSet
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
                 .disabled(shareSelection.count == ShareCategory.allCases.count)
 
                 Button(store.t("share_clear_selection")) {
                     shareSelection.removeAll()
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
+                .buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
                 .disabled(shareSelection.isEmpty)
             }
 
@@ -148,11 +146,8 @@ struct ShareSetupView: View {
                     } label: {
                         Label(store.t("share_copy_code"), systemImage: "doc.on.doc")
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(MeeqatColors.champagneGold)
-                    .foregroundStyle(MeeqatColors.obsidianDeep)
+                    .buttonStyle(MeeqatPrimaryButtonStyle(compact: false))
                 } else {
                     Text(store.t("share_select_at_least_one"))
                         .font(MeeqatFonts.bodyMedium())
@@ -193,8 +188,7 @@ struct ShareSetupView: View {
                     } label: {
                         Label(store.t("import_paste"), systemImage: "doc.on.clipboard")
                     }
-                    .buttonStyle(.bordered)
-                    .tint(MeeqatColors.champagneGold)
+                    .buttonStyle(MeeqatSecondaryButtonStyle(compact: true, accent: true))
 
                     if !importCodeInput.isEmpty {
                         Button(store.t("share_clear_selection")) {
@@ -202,7 +196,7 @@ struct ShareSetupView: View {
                             importSelection = []
                             lastDecodedCode = ""
                         }
-                        .buttonStyle(.bordered)
+                        .buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
                     }
                     Spacer()
                 }
@@ -236,15 +230,13 @@ struct ShareSetupView: View {
                         Button(store.t("share_select_all")) {
                             importSelection = bundle.includedCategories
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
                         .disabled(effective.count == available.count)
 
                         Button(store.t("share_clear_selection")) {
                             importSelection.removeAll()
                         }
-                        .buttonStyle(.bordered)
-                        .controlSize(.small)
+                        .buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
                         .disabled(effective.isEmpty)
                     }
 
@@ -304,11 +296,9 @@ struct ShareSetupView: View {
                     } label: {
                         Label(store.t("import_apply"), systemImage: "square.and.arrow.down")
                             .frame(maxWidth: .infinity)
-                            .padding(.vertical, 6)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(MeeqatColors.champagneGold)
-                    .foregroundStyle(MeeqatColors.obsidianDeep)
+                    .buttonStyle(MeeqatPrimaryButtonStyle(compact: false))
+                    .opacity(effective.isEmpty ? 0.45 : 1.0)
                     .disabled(effective.isEmpty)
                 }
             } else {

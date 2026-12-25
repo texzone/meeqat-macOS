@@ -237,7 +237,7 @@ public enum WallpaperRenderer {
         width: Int,
         height: Int
     ) -> (image: CGImage, labelBounds: CGRect)? {
-        let colorSpace = CGColorSpaceCreateDeviceRGB()
+        let colorSpace = CGColorSpace(name: CGColorSpace.sRGB) ?? CGColorSpaceCreateDeviceRGB()
         guard let ctx = CGContext(
             data: nil,
             width: width,
@@ -564,7 +564,24 @@ public enum WallpaperRenderer {
         }
     }
 
-    /// Renders the wallpaper for the main macOS screen resolution and applies it via NSWorkspace.
+    /// Computes the full native Retina pixel dimensions for a display (never below physical panel pixels).
+    @MainActor
+    public static func nativePixelSize(for screen: NSScreen?) -> (width: Int, height: Int) {
+        guard let screen else { return (3456, 2234) }
+        let scale = screen.backingScaleFactor
+        var pixelW = Int((screen.frame.width * scale).rounded())
+        var pixelH = Int((screen.frame.height * scale).rounded())
+        if let num = screen.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber {
+            let displayID = CGDirectDisplayID(num.uint32Value)
+            if let mode = CGDisplayCopyDisplayMode(displayID) {
+                pixelW = max(pixelW, mode.pixelWidth)
+                pixelH = max(pixelH, mode.pixelHeight)
+            }
+        }
+        return (max(1280, pixelW), max(800, pixelH))
+    }
+
+    /// Renders the wallpaper at native Retina pixel resolution for connected displays and applies it via NSWorkspace.
     @MainActor
     public static func applyToMacDesktop(
         style: WallpaperStyle,
@@ -573,32 +590,50 @@ public enum WallpaperRenderer {
         outputDirectory: URL,
         nightSkyStore: NightSkyStore
     ) throws -> URL {
-        let screen = NSScreen.main ?? NSScreen.screens.first
-        let scale = screen?.backingScaleFactor ?? 2.0
-        let frame = screen?.frame ?? CGRect(x: 0, y: 0, width: 1440, height: 900)
-        let pixelW = max(1280, Int(frame.width * scale))
-        let pixelH = max(800, Int(frame.height * scale))
-
+        let screens = NSScreen.screens.isEmpty ? [NSScreen.main].compactMap { $0 } : NSScreen.screens
+        let primaryScreen = NSScreen.main ?? screens.first
         let sky = style.sky(at: schedule.prayerSlot)
         let bgImage = loadWallpaperImage(style: style, period: schedule.scenePeriod, sky: sky, nightSkyStore: nightSkyStore)
         let label = WallpaperCountdown(schedule: schedule).label(language: language)
-        guard let rendered = render(style: style, image: bgImage, label: label, width: pixelW, height: pixelH) else {
-            throw NSError(domain: "MeeqatWallpaper", code: 3, userInfo: [NSLocalizedDescriptionKey: "Render failed"])
-        }
 
         // Alternate filenames so macOS WindowServer immediately reloads the updated desktop image.
         let stamp = Int(Date().timeIntervalSince1970)
-        let outURL = outputDirectory.appendingPathComponent("meeqat-desktop-\(stamp).png")
         // Clean up older rendered desktop snapshots
         if let files = try? FileManager.default.contentsOfDirectory(at: outputDirectory, includingPropertiesForKeys: nil) {
             for f in files where f.lastPathComponent.hasPrefix("meeqat-desktop-") {
                 try? FileManager.default.removeItem(at: f)
             }
         }
-        try writePNG(rendered.image, to: outURL)
-        if let targetScreen = screen {
-            try NSWorkspace.shared.setDesktopImageURL(outURL, for: targetScreen, options: [:])
+
+        let desktopOptions: [NSWorkspace.DesktopImageOptionKey: Any] = [
+            .imageScaling: NSImageScaling.scaleProportionallyUpOrDown.rawValue,
+            .allowClipping: true,
+        ]
+
+        if screens.isEmpty {
+            let (pixelW, pixelH) = nativePixelSize(for: nil)
+            guard let rendered = render(style: style, image: bgImage, label: label, width: pixelW, height: pixelH) else {
+                throw NSError(domain: "MeeqatWallpaper", code: 3, userInfo: [NSLocalizedDescriptionKey: "Render failed"])
+            }
+            let outURL = outputDirectory.appendingPathComponent("meeqat-desktop-\(stamp).png")
+            try writePNG(rendered.image, to: outURL)
+            return outURL
         }
-        return outURL
+
+        var primaryURL: URL?
+        for (idx, targetScreen) in screens.enumerated() {
+            let (pixelW, pixelH) = nativePixelSize(for: targetScreen)
+            guard let rendered = render(style: style, image: bgImage, label: label, width: pixelW, height: pixelH) else {
+                throw NSError(domain: "MeeqatWallpaper", code: 3, userInfo: [NSLocalizedDescriptionKey: "Render failed"])
+            }
+            let suffix = screens.count == 1 ? "" : "-s\(idx)"
+            let outURL = outputDirectory.appendingPathComponent("meeqat-desktop-\(stamp)\(suffix).png")
+            try writePNG(rendered.image, to: outURL)
+            try NSWorkspace.shared.setDesktopImageURL(outURL, for: targetScreen, options: desktopOptions)
+            if targetScreen == primaryScreen || primaryURL == nil {
+                primaryURL = outURL
+            }
+        }
+        return primaryURL!
     }
 }

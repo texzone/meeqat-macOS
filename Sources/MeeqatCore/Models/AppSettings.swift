@@ -9,7 +9,7 @@ public enum TodayTheme: String, CaseIterable, Codable, Hashable, Identifiable, S
     public var labelKey: String { "theme_\(rawValue)" }
 
     public func sceneFileName(for period: PrayerType) -> String {
-        "\(rawValue)_\(period.rawValue).webp"
+        "\(rawValue)_\(period.rawValue).jpg"
     }
 
     public func isBrightSky(for prayer: PrayerType) -> Bool {
@@ -192,6 +192,46 @@ public enum DesktopWidgetStyle: String, CaseIterable, Codable, Hashable, Identif
     public var id: String { rawValue }
 }
 
+public enum DesktopLayoutStyle: String, CaseIterable, Codable, Hashable, Identifiable, Sendable {
+    case livingCanvas = "living_canvas"
+    case editorialSplit = "editorial_split"
+    case minimalSanctuary = "minimal_sanctuary"
+
+    public var id: String { rawValue }
+
+    public var displayName: String {
+        switch self {
+        case .livingCanvas: return "Living Canvas"
+        case .editorialSplit: return "Editorial Split"
+        case .minimalSanctuary: return "Minimal Sanctuary"
+        }
+    }
+
+    public var shortName: String {
+        switch self {
+        case .livingCanvas: return "Canvas"
+        case .editorialSplit: return "Split"
+        case .minimalSanctuary: return "Sanctuary"
+        }
+    }
+
+    public var subtitle: String {
+        switch self {
+        case .livingCanvas: return "Full-bleed 4K artwork with frosted glass bar & horizontal dock"
+        case .editorialSplit: return "Translucent sidebar, wide 4K cinema banner & live day inspector"
+        case .minimalSanctuary: return "Borderless timepiece with unobstructed art, quiet rail & Zen mode"
+        }
+    }
+
+    public var systemImage: String {
+        switch self {
+        case .livingCanvas: return "sparkles.rectangle.stack"
+        case .editorialSplit: return "sidebar.left"
+        case .minimalSanctuary: return "rectangle.split.2x1"
+        }
+    }
+}
+
 public struct AppSettings: Hashable, Codable, Sendable {
     public static let travelThresholdMeters = 80_000.0
 
@@ -236,6 +276,7 @@ public struct AppSettings: Hashable, Codable, Sendable {
     public var launchAtLogin: Bool
     public var liveDesktopWallpaperEnabled: Bool
     public var floatingWidgetStyle: DesktopWidgetStyle?
+    public var desktopLayoutStyle: DesktopLayoutStyle
 
     public init(
         location: LocationConfig = LocationConfig(),
@@ -277,7 +318,8 @@ public struct AppSettings: Hashable, Codable, Sendable {
         showMenuBarCountdown: Bool = true,
         launchAtLogin: Bool = false,
         liveDesktopWallpaperEnabled: Bool = false,
-        floatingWidgetStyle: DesktopWidgetStyle? = nil
+        floatingWidgetStyle: DesktopWidgetStyle? = nil,
+        desktopLayoutStyle: DesktopLayoutStyle = .livingCanvas
     ) {
         self.location = location
         self.needsLocationSetup = needsLocationSetup
@@ -321,6 +363,7 @@ public struct AppSettings: Hashable, Codable, Sendable {
         self.launchAtLogin = launchAtLogin
         self.liveDesktopWallpaperEnabled = liveDesktopWallpaperEnabled
         self.floatingWidgetStyle = floatingWidgetStyle
+        self.desktopLayoutStyle = desktopLayoutStyle
     }
 
     public init(from decoder: Decoder) throws {
@@ -367,6 +410,7 @@ public struct AppSettings: Hashable, Codable, Sendable {
         self.launchAtLogin = try c.decodeIfPresent(Bool.self, forKey: .launchAtLogin) ?? def.launchAtLogin
         self.liveDesktopWallpaperEnabled = try c.decodeIfPresent(Bool.self, forKey: .liveDesktopWallpaperEnabled) ?? def.liveDesktopWallpaperEnabled
         self.floatingWidgetStyle = try c.decodeIfPresent(DesktopWidgetStyle.self, forKey: .floatingWidgetStyle)
+        self.desktopLayoutStyle = try c.decodeIfPresent(DesktopLayoutStyle.self, forKey: .desktopLayoutStyle) ?? def.desktopLayoutStyle
     }
 
     public var isSilentMode: Bool {

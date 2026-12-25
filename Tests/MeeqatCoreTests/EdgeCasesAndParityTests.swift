@@ -228,13 +228,13 @@ struct EdgeCasesAndParityTests {
         #expect(!tomorrow.isActive && !tomorrow.isPast)
     }
 
-    @Test func all14ScenesDecodeAtFull1440x3200AndAll9FontsHaveValidDescriptors() throws {
+    @Test func all14ScenesDecodeAtFullMac4KAndAll9FontsHaveValidDescriptors() throws {
         for theme in TodayTheme.allCases {
             for prayer in PrayerType.todayOrder {
                 let url = try #require(MeeqatResources.sceneURL(theme: theme, prayer: prayer))
                 let img = try #require(WallpaperRenderer.loadCGImage(from: url))
-                #expect(img.width == 1440, "\(theme)_\(prayer) width")
-                #expect(img.height == 3200, "\(theme)_\(prayer) height")
+                #expect(img.width == 4160, "\(theme)_\(prayer) width")
+                #expect(img.height == 2688, "\(theme)_\(prayer) height")
             }
         }
 
@@ -243,6 +243,21 @@ struct EdgeCasesAndParityTests {
         for url in fontURLs {
             let descs = CTFontManagerCreateFontDescriptorsFromURL(url as CFURL) as? [CTFontDescriptor]
             #expect(!(descs ?? []).isEmpty, "Invalid font file \(url.lastPathComponent)")
+        }
+    }
+
+    @Test func desktopLayoutStyleDefaultsCleanlyAndRoundTripsAll3Modes() throws {
+        #expect(DesktopLayoutStyle.allCases == [.livingCanvas, .editorialSplit, .minimalSanctuary])
+        let legacyJson = Data("{}".utf8)
+        let decodedLegacy = try JSONDecoder().decode(AppSettings.self, from: legacyJson)
+        #expect(decodedLegacy.desktopLayoutStyle == .livingCanvas)
+
+        for style in DesktopLayoutStyle.allCases {
+            var settings = AppSettings()
+            settings.desktopLayoutStyle = style
+            let encoded = try JSONEncoder().encode(settings)
+            let roundTripped = try JSONDecoder().decode(AppSettings.self, from: encoded)
+            #expect(roundTripped.desktopLayoutStyle == style)
         }
     }
 

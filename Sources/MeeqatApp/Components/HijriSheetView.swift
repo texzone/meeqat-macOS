@@ -106,9 +106,7 @@ struct HijriSheetView: View {
             HStack {
                 Spacer()
                 Button(store.t("done"), action: onDismiss)
-                    .buttonStyle(.borderedProminent)
-                    .tint(MeeqatColors.champagneGold)
-                    .foregroundStyle(MeeqatColors.obsidianDeep)
+                    .buttonStyle(MeeqatPrimaryButtonStyle(compact: false))
             }
         }
         .padding(22)

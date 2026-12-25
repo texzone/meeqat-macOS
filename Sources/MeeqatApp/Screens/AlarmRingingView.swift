@@ -91,11 +91,9 @@ struct AlarmRingingView: View {
                             .font(MeeqatFonts.labelLarge(preview ? 10 : 16))
                             .tracking(1.2)
                             .frame(maxWidth: preview ? .infinity : 360)
-                            .padding(.vertical, preview ? 7 : 16)
+                            .padding(.vertical, preview ? 4 : 8)
                     }
-                    .buttonStyle(.borderedProminent)
-                    .tint(MeeqatColors.champagneGold)
-                    .foregroundStyle(MeeqatColors.obsidianDeep)
+                    .buttonStyle(MeeqatPrimaryButtonStyle(compact: preview))
                     .keyboardShortcut(.return, modifiers: [])
 
                     snoozeRow(

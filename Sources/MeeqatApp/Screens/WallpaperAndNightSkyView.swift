@@ -118,8 +118,7 @@ struct WallpaperEditorView: View {
                     Label(store.t("wall_position"), systemImage: "arrow.up.and.down.and.arrow.left.and.right")
                         .frame(maxWidth: .infinity)
                 }
-                .buttonStyle(.bordered)
-                .tint(MeeqatColors.champagneGold)
+                .buttonStyle(MeeqatSecondaryButtonStyle(accent: true))
 
                 if photo {
                     Toggle(store.t("wall_fit"), isOn: $draft.fitPhoto)
@@ -173,13 +172,9 @@ struct WallpaperEditorView: View {
                 store.saveAndApplyDesktopWallpaper(draft, enableAutoRefresh: true)
             } label: {
                 Text(store.t("wall_apply"))
-                    .font(MeeqatFonts.labelLarge())
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(MeeqatColors.champagneGold)
-            .foregroundStyle(MeeqatColors.obsidianDeep)
+            .buttonStyle(MeeqatPrimaryButtonStyle(compact: false))
 
             Text(store.t("wall_help"))
                 .font(MeeqatFonts.labelSmall())
@@ -222,8 +217,8 @@ struct WallpaperEditorView: View {
     private func renderPreview(sched: PrayerSchedule, label: WallpaperLabel) {
         let sky = draft.sky(at: sched.prayerSlot)
         let bg = WallpaperRenderer.loadWallpaperImage(style: draft, period: sched.scenePeriod, sky: sky, nightSkyStore: store.nightSkyStore)
-        if let rendered = WallpaperRenderer.render(style: draft, image: bg, label: label, width: 640, height: 400) {
-            previewImage = NSImage(cgImage: rendered.image, size: NSSize(width: 640, height: 400))
+        if let rendered = WallpaperRenderer.render(style: draft, image: bg, label: label, width: 960, height: 600) {
+            previewImage = NSImage(cgImage: rendered.image, size: NSSize(width: 480, height: 300))
         }
     }
 }
@@ -272,12 +267,10 @@ struct WallpaperPositionEditorSheet: View {
                 Button(cleanPreview ? "Show Controls" : "Clean Preview") {
                     cleanPreview.toggle()
                 }
-                .buttonStyle(.bordered)
-                Button(store.t("cancel"), action: onDismiss).buttonStyle(.bordered)
+                .buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
+                Button(store.t("cancel"), action: onDismiss).buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
                 Button(store.t("done")) { onDone(style) }
-                    .buttonStyle(.borderedProminent)
-                    .tint(MeeqatColors.champagneGold)
-                    .foregroundStyle(MeeqatColors.obsidianDeep)
+                    .buttonStyle(MeeqatPrimaryButtonStyle(compact: true))
             }
 
             // Interactive Canvas
@@ -330,15 +323,14 @@ struct WallpaperPositionEditorSheet: View {
                     } label: {
                         Label(store.t("wall_center"), systemImage: "align.horizontal.center")
                     }
-                    .buttonStyle(.bordered)
-                    .tint(MeeqatColors.champagneGold)
+                    .buttonStyle(MeeqatSecondaryButtonStyle(compact: true, accent: true))
 
                     Button("X/Y px") {
                         exactX = String(Int(labelBounds.minX.rounded()))
                         exactY = String(Int(labelBounds.minY.rounded()))
                         showExactFields.toggle()
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
                 }
 
                 if showExactFields {
@@ -353,9 +345,7 @@ struct WallpaperPositionEditorSheet: View {
                                 rerender()
                             }
                         }
-                        .buttonStyle(.borderedProminent)
-                        .tint(MeeqatColors.champagneGold)
-                        .foregroundStyle(MeeqatColors.obsidianDeep)
+                        .buttonStyle(MeeqatPrimaryButtonStyle(compact: true))
                         Spacer()
                     }
                 }
@@ -369,17 +359,24 @@ struct WallpaperPositionEditorSheet: View {
     private func nudgeBtn(_ icon: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon)
-                .frame(width: 26, height: 26)
+                .frame(width: 18, height: 18)
         }
-        .buttonStyle(.bordered)
+        .buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
     }
 
     private func rerender() {
         let sky = style.sky(at: schedule.prayerSlot)
         let bg = WallpaperRenderer.loadWallpaperImage(style: style, period: schedule.scenePeriod, sky: sky, nightSkyStore: store.nightSkyStore)
-        if let res = WallpaperRenderer.render(style: style, image: bg, label: label, width: canvasW, height: canvasH) {
+        let renderScale = 2
+        if let res = WallpaperRenderer.render(style: style, image: bg, label: label, width: canvasW * renderScale, height: canvasH * renderScale) {
             renderedImage = NSImage(cgImage: res.image, size: NSSize(width: canvasW, height: canvasH))
-            labelBounds = res.labelBounds
+            let s = CGFloat(renderScale)
+            labelBounds = CGRect(
+                x: res.labelBounds.minX / s,
+                y: res.labelBounds.minY / s,
+                width: res.labelBounds.width / s,
+                height: res.labelBounds.height / s
+            )
         }
     }
 }
@@ -427,7 +424,7 @@ struct NightSkyGallerySheet: View {
                     .font(MeeqatFonts.headlineSerif(26))
                     .foregroundStyle(MeeqatColors.ivoryText)
                 Spacer()
-                Button(store.t("close"), action: onClose).buttonStyle(.bordered)
+                Button(store.t("close"), action: onClose).buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
             }
 
             if allowRotation {
@@ -479,7 +476,7 @@ struct NightSkyGallerySheet: View {
                             for s in visible where !choices.contains(s) { choices.append(s) }
                         }
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
                     .disabled(downloadingProgress != nil)
                 }
             }
@@ -494,7 +491,7 @@ struct NightSkyGallerySheet: View {
                         failedError = false
                         loadPreviews(for: visible)
                     }
-                    .buttonStyle(.bordered)
+                    .buttonStyle(MeeqatSecondaryButtonStyle(compact: true))
                 }
             }
 
@@ -504,7 +501,7 @@ struct NightSkyGallerySheet: View {
                         .foregroundStyle(MeeqatColors.mutedIvory)
                         .padding(40)
                 } else {
-                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 130), spacing: 12)], spacing: 12) {
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 195), spacing: 12)], spacing: 12) {
                         ForEach(visible) { sky in
                             let isLocal = installed.contains(sky)
                             let idx = selected.firstIndex(of: sky)
@@ -536,13 +533,10 @@ struct NightSkyGallerySheet: View {
                 confirmSelection(selected)
             } label: {
                 Text(actionTitle)
-                    .font(MeeqatFonts.labelLarge())
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 8)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(MeeqatColors.champagneGold)
-            .foregroundStyle(MeeqatColors.obsidianDeep)
+            .buttonStyle(MeeqatPrimaryButtonStyle(compact: false))
+            .opacity((!valid || downloadingProgress != nil) ? 0.45 : 1.0)
             .disabled(!valid || downloadingProgress != nil)
         }
         .padding(20)
@@ -564,12 +558,12 @@ struct NightSkyGallerySheet: View {
                 Image(nsImage: img)
                     .resizable()
                     .scaledToFill()
-                    .frame(height: 185)
+                    .frame(height: 132)
                     .clipped()
             } else {
                 Rectangle()
                     .fill(MeeqatColors.obsidianCard)
-                    .frame(height: 185)
+                    .frame(height: 132)
                     .overlay(Image(systemName: "sparkles").foregroundStyle(MeeqatColors.champagneGold.opacity(0.4)))
             }
 
@@ -613,10 +607,10 @@ struct NightSkyGallerySheet: View {
             }
             .padding(10)
         }
-        .frame(height: 185)
-        .clipShape(RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .frame(height: 132)
+        .clipShape(RoundedRectangle(cornerRadius: 14, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: 14, style: .continuous)
                 .strokeBorder(isSelected ? MeeqatColors.champagneGold : MeeqatColors.subtleBorder, lineWidth: isSelected ? 2.2 : 1)
         )
         .contentShape(Rectangle())

@@ -4,15 +4,19 @@ import MeeqatCore
 import SwiftUI
 
 public enum MeeqatColors {
-    public static let obsidianDeep = Color(hex: 0x070912)
+    public static let obsidianDeep = Color(hex: 0x070A12)
+    public static let obsidianSurface = Color(hex: 0x0C111E)
     public static let obsidianCard = Color(hex: 0x101526)
     public static let obsidianElevated = Color(hex: 0x171E34)
-    public static let champagneGold = Color(hex: 0xDFC086)
+    public static let champagneGold = Color(hex: 0xE5C68A)
     public static let warmBrass = Color(hex: 0xC59B57)
     public static let ivoryText = Color(hex: 0xF6F1E7)
-    public static let mutedIvory = Color(hex: 0xF6F1E7, opacity: 0.72)
-    public static let subtleBorder = Color(hex: 0xDFC086, opacity: 0.16)
-    public static let glassSurface = Color(hex: 0x0E1426, opacity: 0.72)
+    public static let mutedIvory = Color(hex: 0xF6F1E7, opacity: 0.68)
+    public static let faintIvory = Color(hex: 0xF6F1E7, opacity: 0.42)
+    public static let subtleBorder = Color.white.opacity(0.085)
+    public static let goldBorder = Color(hex: 0xE5C68A, opacity: 0.42)
+    public static let hairline = Color.white.opacity(0.065)
+    public static let glassSurface = Color(hex: 0x0B101E, opacity: 0.56)
     public static let coralAlert = Color(hex: 0xE07A5F)
     public static let emeraldReady = Color(hex: 0x7FD1AE)
     public static let amberWarn = Color(hex: 0xF0B45B)
@@ -149,29 +153,327 @@ public enum SceneImageCache {
     }
 }
 
+// MARK: - Native macOS Vibrancy & Window Chrome
+
+public struct VisualEffectBackdrop: NSViewRepresentable {
+    public var material: NSVisualEffectView.Material
+    public var blendingMode: NSVisualEffectView.BlendingMode
+    public var state: NSVisualEffectView.State
+
+    public init(
+        material: NSVisualEffectView.Material = .hudWindow,
+        blendingMode: NSVisualEffectView.BlendingMode = .withinWindow,
+        state: NSVisualEffectView.State = .active
+    ) {
+        self.material = material
+        self.blendingMode = blendingMode
+        self.state = state
+    }
+
+    public func makeNSView(context: Context) -> NSVisualEffectView {
+        let view = NSVisualEffectView()
+        view.material = material
+        view.blendingMode = blendingMode
+        view.state = state
+        view.appearance = NSAppearance(named: .darkAqua)
+        return view
+    }
+
+    public func updateNSView(_ view: NSVisualEffectView, context: Context) {
+        view.material = material
+        view.blendingMode = blendingMode
+        view.state = state
+    }
+}
+
+/// Configures the hosting macOS window for full-bleed transparent titlebar chrome.
+public struct MacWindowConfigurator: NSViewRepresentable {
+    public init() {}
+
+    public func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async {
+            guard let window = view.window else { return }
+            window.titlebarAppearsTransparent = true
+            window.titleVisibility = .hidden
+            window.styleMask.insert(.fullSizeContentView)
+            window.isMovableByWindowBackground = true
+            window.backgroundColor = NSColor(red: 0.027, green: 0.039, blue: 0.071, alpha: 1.0)
+        }
+        return view
+    }
+
+    public func updateNSView(_ nsView: NSView, context: Context) {}
+}
+
+// MARK: - Adaptive Surface Modifiers
+
+private struct MeeqatGlassModeKey: EnvironmentKey {
+    static let defaultValue: Bool = false
+}
+
+public extension EnvironmentValues {
+    var meeqatGlassBackdrop: Bool {
+        get { self[MeeqatGlassModeKey.self] }
+        set { self[MeeqatGlassModeKey.self] = newValue }
+    }
+}
+
 public struct MeeqatCardModifier: ViewModifier {
+    @Environment(\.meeqatGlassBackdrop) private var glassBackdrop
     var elevated: Bool = false
     var highlighted: Bool = false
+    var radius: CGFloat = 16
+
+    public func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content
+            .background {
+                if glassBackdrop {
+                    ZStack {
+                        shape.fill(.ultraThinMaterial)
+                        shape.fill(Color(hex: 0x090D1A, opacity: elevated ? 0.62 : 0.48))
+                    }
+                } else {
+                    shape.fill(elevated ? MeeqatColors.obsidianElevated : MeeqatColors.obsidianSurface)
+                }
+            }
+            .overlay(
+                shape.strokeBorder(
+                    highlighted
+                        ? MeeqatColors.champagneGold.opacity(0.55)
+                        : (glassBackdrop ? Color.white.opacity(0.12) : MeeqatColors.subtleBorder),
+                    lineWidth: highlighted ? 1.2 : 0.85
+                )
+            )
+    }
+}
+
+public struct MeeqatGlassModifier: ViewModifier {
+    var opacity: Double = 0.50
+    var highlighted: Bool = false
     var radius: CGFloat = 18
+
+    public func body(content: Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        content
+            .background {
+                ZStack {
+                    shape.fill(.ultraThinMaterial)
+                    shape.fill(Color(hex: 0x080C18, opacity: opacity))
+                }
+            }
+            .overlay(
+                shape.strokeBorder(
+                    LinearGradient(
+                        colors: highlighted
+                            ? [MeeqatColors.champagneGold.opacity(0.65), MeeqatColors.champagneGold.opacity(0.22)]
+                            : [Color.white.opacity(0.20), Color.white.opacity(0.06)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    ),
+                    lineWidth: highlighted ? 1.2 : 0.9
+                )
+            )
+    }
+}
+
+public struct MeeqatHoverRowModifier: ViewModifier {
+    var selected: Bool
+    var radius: CGFloat
+    @State private var hovered = false
 
     public func body(content: Content) -> some View {
         content
             .background(
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .fill(elevated ? MeeqatColors.obsidianElevated : MeeqatColors.obsidianCard)
+                    .fill(
+                        selected
+                            ? MeeqatColors.champagneGold.opacity(0.14)
+                            : (hovered ? Color.white.opacity(0.05) : Color.clear)
+                    )
             )
             .overlay(
                 RoundedRectangle(cornerRadius: radius, style: .continuous)
-                    .strokeBorder(
-                        highlighted ? MeeqatColors.champagneGold.opacity(0.6) : MeeqatColors.subtleBorder,
-                        lineWidth: highlighted ? 1.3 : 1.0
-                    )
+                    .strokeBorder(selected ? MeeqatColors.champagneGold.opacity(0.32) : Color.clear, lineWidth: 0.9)
             )
+            .onHover { hovered = $0 }
     }
 }
 
 public extension View {
-    func meeqatCard(elevated: Bool = false, highlighted: Bool = false, radius: CGFloat = 18) -> some View {
+    func meeqatCard(elevated: Bool = false, highlighted: Bool = false, radius: CGFloat = 16) -> some View {
         modifier(MeeqatCardModifier(elevated: elevated, highlighted: highlighted, radius: radius))
+    }
+
+    func meeqatGlass(opacity: Double = 0.50, highlighted: Bool = false, radius: CGFloat = 18) -> some View {
+        modifier(MeeqatGlassModifier(opacity: opacity, highlighted: highlighted, radius: radius))
+    }
+
+    func meeqatHoverRow(selected: Bool = false, radius: CGFloat = 10) -> some View {
+        modifier(MeeqatHoverRowModifier(selected: selected, radius: radius))
+    }
+}
+
+private struct HoverReactiveWrapper<Content: View>: View {
+    @ViewBuilder let content: (Bool) -> Content
+    @State private var isHovered = false
+
+    var body: some View {
+        content(isHovered)
+            .onHover { isHovered = $0 }
+    }
+}
+
+public struct MeeqatPrimaryButtonStyle: ButtonStyle {
+    var compact: Bool = false
+
+    public init(compact: Bool = false) {
+        self.compact = compact
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        HoverReactiveWrapper { hovered in
+            let radius: CGFloat = compact ? 8 : 10
+            let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+            configuration.label
+                .font(compact ? MeeqatFonts.labelMedium(12) : MeeqatFonts.labelLarge(13))
+                .foregroundStyle(Color(hex: 0x0B0E17))
+                .padding(.horizontal, compact ? 12 : 16)
+                .padding(.vertical, compact ? 6 : 8.5)
+                .background(
+                    shape.fill(
+                        LinearGradient(
+                            colors: configuration.isPressed
+                                ? [Color(hex: 0xD8BE87), Color(hex: 0xC4A366)]
+                                : (hovered
+                                    ? [Color(hex: 0xF5E7C6), Color(hex: 0xE2C890)]
+                                    : [Color(hex: 0xEDE0BE), Color(hex: 0xD7BC82)]),
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                )
+                .overlay(
+                    shape.strokeBorder(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.48), Color.black.opacity(0.18)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        ),
+                        lineWidth: 0.75
+                    )
+                )
+                .shadow(color: Color.black.opacity(configuration.isPressed ? 0.12 : 0.28), radius: 5, y: 2)
+                .scaleEffect(configuration.isPressed ? 0.985 : 1.0)
+                .animation(.easeOut(duration: 0.12), value: hovered)
+                .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
+        }
+    }
+}
+
+public struct MeeqatSecondaryButtonStyle: ButtonStyle {
+    var compact: Bool = false
+    var accent: Bool = false
+
+    public init(compact: Bool = false, accent: Bool = false) {
+        self.compact = compact
+        self.accent = accent
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        HoverReactiveWrapper { hovered in
+            let radius: CGFloat = compact ? 8 : 10
+            let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+            configuration.label
+                .font(compact ? MeeqatFonts.labelMedium(12) : MeeqatFonts.labelMedium(12.5))
+                .foregroundStyle(accent ? MeeqatColors.champagneGold : MeeqatColors.ivoryText.opacity(0.92))
+                .padding(.horizontal, compact ? 11 : 13)
+                .padding(.vertical, compact ? 5.5 : 7.5)
+                .background(
+                    shape.fill(
+                        accent
+                            ? MeeqatColors.champagneGold.opacity(configuration.isPressed ? 0.24 : (hovered ? 0.18 : 0.12))
+                            : Color.white.opacity(configuration.isPressed ? 0.16 : (hovered ? 0.12 : 0.075))
+                    )
+                )
+                .overlay(
+                    shape.strokeBorder(
+                        accent
+                            ? MeeqatColors.champagneGold.opacity(hovered ? 0.48 : 0.34)
+                            : Color.white.opacity(hovered ? 0.22 : 0.13),
+                        lineWidth: 0.8
+                    )
+                )
+                .animation(.easeOut(duration: 0.12), value: hovered)
+        }
+    }
+}
+
+// MARK: - Shared Layout Switcher Control
+
+public struct DesktopLayoutMenuButton: View {
+    @EnvironmentObject var store: MeeqatStore
+    var compact: Bool = true
+
+    public init(compact: Bool = true) {
+        self.compact = compact
+    }
+
+    public var body: some View {
+        Menu {
+            ForEach(DesktopLayoutStyle.allCases) { style in
+                Button {
+                    withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                        store.updateSettings { $0.desktopLayoutStyle = style }
+                        if style != .minimalSanctuary {
+                            store.zenModeEnabled = false
+                        }
+                    }
+                } label: {
+                    HStack {
+                        Label(style.displayName, systemImage: style.systemImage)
+                        if store.settings.desktopLayoutStyle == style {
+                            Image(systemName: "checkmark")
+                        }
+                    }
+                }
+            }
+            Divider()
+            Button {
+                withAnimation(.spring(response: 0.32, dampingFraction: 0.86)) {
+                    if store.settings.desktopLayoutStyle != .minimalSanctuary {
+                        store.updateSettings { $0.desktopLayoutStyle = .minimalSanctuary }
+                        store.selectedTab = .today
+                        store.zenModeEnabled = true
+                    } else {
+                        store.zenModeEnabled.toggle()
+                    }
+                }
+            } label: {
+                Label(
+                    store.zenModeEnabled ? "Exit Zen Mode" : "Zen Mode",
+                    systemImage: store.zenModeEnabled ? "arrow.down.right.and.arrow.up.left" : "arrow.up.left.and.arrow.down.right"
+                )
+            }
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: store.settings.desktopLayoutStyle.systemImage)
+                    .font(.system(size: 12, weight: .semibold))
+                if !compact {
+                    Text(store.settings.desktopLayoutStyle.shortName)
+                        .font(MeeqatFonts.labelSmall(11.5))
+                }
+            }
+            .foregroundStyle(MeeqatColors.ivoryText.opacity(0.9))
+            .padding(.horizontal, compact ? 9 : 11)
+            .padding(.vertical, 6)
+            .background(Capsule().fill(Color.white.opacity(0.08)))
+            .overlay(Capsule().strokeBorder(Color.white.opacity(0.14), lineWidth: 0.8))
+        }
+        .menuStyle(.borderlessButton)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Switch macOS Layout (Living Canvas · Editorial Split · Minimal Sanctuary)")
     }
 }

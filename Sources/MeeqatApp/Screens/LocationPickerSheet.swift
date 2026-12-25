@@ -62,13 +62,10 @@ struct LocationPickerSheet: View {
                         Text(homePicker ? store.tf("home_use", store.locationLabel(store.settings.location)) : store.t("use_location"))
                     }
                 }
-                .font(MeeqatFonts.labelLarge())
                 .frame(maxWidth: .infinity)
-                .padding(.vertical, 8)
             }
-            .buttonStyle(.borderedProminent)
-            .tint(MeeqatColors.champagneGold)
-            .foregroundStyle(MeeqatColors.obsidianDeep)
+            .buttonStyle(MeeqatPrimaryButtonStyle(compact: false))
+            .opacity(store.isLocating ? 0.55 : 1.0)
             .disabled(store.isLocating)
 
             HStack(spacing: 8) {
@@ -101,12 +98,9 @@ struct LocationPickerSheet: View {
                     if ok { onClose() } else { coordError = true }
                 } label: {
                     Text(store.t("use_coords"))
-                        .font(MeeqatFonts.labelLarge())
                         .frame(maxWidth: .infinity)
-                        .padding(.vertical, 6)
                 }
-                .buttonStyle(.bordered)
-                .tint(MeeqatColors.champagneGold)
+                .buttonStyle(MeeqatSecondaryButtonStyle(accent: true))
             }
 
             ScrollView {
