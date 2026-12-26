@@ -158,21 +158,33 @@ struct WallpaperEditorView: View {
                     }
                 }
 
-                Toggle(
-                    draft.showText
-                        ? "Auto-update Desktop Wallpaper at each prayer & minute"
-                        : "Auto-update Desktop Wallpaper at each prayer",
-                    isOn: Binding(
-                        get: { store.settings.liveDesktopWallpaperEnabled },
-                        set: { on in
-                            store.updateSettings { $0.liveDesktopWallpaperEnabled = on }
-                            if on { store.refreshDesktopWallpaperNow() }
-                        }
+                HStack(spacing: 12) {
+                    Toggle(
+                        draft.showText
+                            ? "Auto-update Desktop Wallpaper at each prayer & minute"
+                            : "Auto-update Desktop Wallpaper at each prayer",
+                        isOn: Binding(
+                            get: { store.settings.liveDesktopWallpaperEnabled },
+                            set: { on in
+                                store.updateSettings { $0.liveDesktopWallpaperEnabled = on }
+                                if on { store.refreshDesktopWallpaperNow() }
+                            }
+                        )
                     )
-                )
-                .toggleStyle(.switch)
-                .tint(MeeqatColors.champagneGold)
-                .foregroundStyle(MeeqatColors.ivoryText)
+                    .toggleStyle(.switch)
+                    .tint(MeeqatColors.champagneGold)
+                    .foregroundStyle(MeeqatColors.ivoryText)
+
+                    if draft.background == .skies && draft.skies.count >= 2 {
+                        Spacer(minLength: 8)
+                        Button {
+                            draft = draft.shuffledSkies(at: sched.prayerSlot)
+                        } label: {
+                            Label(store.t("sky_randomize"), systemImage: "shuffle")
+                        }
+                        .buttonStyle(MeeqatSecondaryButtonStyle(compact: true, accent: true))
+                    }
+                }
             }
             .padding(14)
             .meeqatCard(radius: 16)
@@ -511,6 +523,20 @@ struct NightSkyGallerySheet: View {
                 }
 
                 Spacer()
+
+                if rotating && choices.count >= 2 {
+                    Button {
+                        var next = choices.shuffled()
+                        if next == choices {
+                            next.swapAt(0, 1)
+                        }
+                        choices = next
+                    } label: {
+                        Label(store.t("sky_randomize"), systemImage: "shuffle")
+                    }
+                    .buttonStyle(MeeqatSecondaryButtonStyle(compact: true, accent: true))
+                    .disabled(downloadingProgress != nil)
+                }
 
                 if rotating && !visible.isEmpty {
                     Button(store.t(allChecked ? "sky_clear" : "sky_select_all")) {

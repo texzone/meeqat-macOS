@@ -111,6 +111,28 @@ public struct WallpaperStyle: Hashable, Codable, Sendable {
         let mod = ((slot - firstSlot) % count + count) % count
         return skies[Int(mod)]
     }
+
+    public func shuffledSkies(at slot: Int64) -> WallpaperStyle {
+        var rng = SystemRandomNumberGenerator()
+        return shuffledSkies(at: slot, using: &rng)
+    }
+
+    public func shuffledSkies<G: RandomNumberGenerator>(at slot: Int64, using generator: inout G) -> WallpaperStyle {
+        guard background == .skies, skies.count >= 2 else { return self }
+        let current = sky(at: slot)
+        var next = skies.shuffled(using: &generator)
+        if next.first == current {
+            let swapIdx = Int.random(in: 1..<next.count, using: &generator)
+            next.swapAt(0, swapIdx)
+        }
+        if next == skies && next.count >= 3 {
+            next.swapAt(1, 2)
+        }
+        var copy = self
+        copy.skies = next
+        copy.firstSlot = slot
+        return copy
+    }
 }
 
 public struct WallpaperLabel: Hashable, Sendable {

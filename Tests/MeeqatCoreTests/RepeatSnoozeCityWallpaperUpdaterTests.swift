@@ -123,6 +123,24 @@ struct RepeatSnoozeCityWallpaperUpdaterTests {
         let encodedHidden = try JSONEncoder().encode(hiddenStyle)
         let decodedHidden = try JSONDecoder().decode(WallpaperStyle.self, from: encodedHidden)
         #expect(decodedHidden.showText == false)
+
+        // Randomize order preserves exact sky set, changes current sky immediately, and is a no-op for single sky
+        let fiveSkies: [NightSky] = [.forestCanopy, .perseids, .starTrails, .polarNight, .aurora]
+        let multi = WallpaperStyle(background: .skies, skies: fiveSkies, firstSlot: 100)
+        let shuffled = multi.shuffledSkies(at: 102)
+        #expect(Set(shuffled.skies) == Set(fiveSkies))
+        #expect(shuffled.skies.count == fiveSkies.count)
+        #expect(shuffled.skies != fiveSkies)
+        #expect(shuffled.firstSlot == 102)
+        #expect(shuffled.sky(at: 102) != multi.sky(at: 102))
+
+        let twoSkies = WallpaperStyle(background: .skies, skies: [.aurora, .eclipse], firstSlot: 50)
+        let shuffledTwo = twoSkies.shuffledSkies(at: 50)
+        #expect(shuffledTwo.sky(at: 50) == .eclipse)
+        #expect(shuffledTwo.skies == [.eclipse, .aurora])
+
+        let oneSky = WallpaperStyle(background: .skies, skies: [.aurora], firstSlot: 50)
+        #expect(oneSky.shuffledSkies(at: 55) == oneSky)
     }
 
     @Test func nightSkyCatalogHas60Mac4KSkiesAcross6AlbumsAndSha256InstallWorks() throws {
