@@ -63,6 +63,7 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
     @Published public var showingHomePicker: Bool = false
     @Published public var hasSyncedCalendar: Bool = false
     @Published public var zenModeEnabled: Bool = false
+    @Published public var isDownloadingWallpapers: Bool = false
 
     public let dataStore: MeeqatDataStore
     public let cityDb: OfflineCityDatabase
@@ -85,6 +86,7 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
     private var locationContinuation: CheckedContinuation<CLLocation?, Never>?
     private var activeAthanRepeatKey: String?
     private var toastTask: Task<Void, Never>?
+    private var skyHydrationTask: Task<Void, Never>?
 
     public var onShowAlarmWindow: ((ActiveAlarmPayload) -> Void)?
     public var onCloseAlarmWindow: (() -> Void)?
@@ -114,8 +116,11 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
         refreshReliability()
         startClock()
         rescheduleAll()
+        cleanupLegacyPhoneNightSkiesIfNeeded()
         if settings.liveDesktopWallpaperEnabled {
-            scheduleDesktopWallpaperRefresh()
+            refreshDesktopWallpaperNow(silent: true)
+        } else if wallpaperStyle.background == .skies || settings.alarmBackground == .sky {
+            ensureSelectedSkiesDownloaded(refreshDesktopAfter: false)
         }
     }
 
@@ -863,24 +868,109 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
         dataStore.saveWallpaperStyle(style)
         wallpaperStyle = style
         updateSettings { $0.liveDesktopWallpaperEnabled = enableAutoRefresh }
-        refreshDesktopWallpaperNow()
+        refreshDesktopWallpaperNow(silent: false)
     }
 
-    public func refreshDesktopWallpaperNow() {
+    public func refreshDesktopWallpaperNow(silent: Bool = false) {
+        let sched = currentSchedule
+        if wallpaperStyle.background == .skies,
+           let currentSky = wallpaperStyle.sky(at: sched.prayerSlot),
+           !nightSkyStore.isInstalled(currentSky) {
+            if !silent {
+                showToast("\(t("downloading")) 4K…")
+            }
+            ensureSelectedSkiesDownloaded(refreshDesktopAfter: true, showDoneToast: !silent)
+            return
+        }
+
         do {
             _ = try WallpaperRenderer.applyToMacDesktop(
                 style: wallpaperStyle,
-                schedule: currentSchedule,
+                schedule: sched,
                 language: languageCode,
                 outputDirectory: dataStore.wallpaperDirectory,
                 nightSkyStore: nightSkyStore
             )
-            showToast(t("wall_title"))
+            if !silent {
+                showToast(t("wall_title"))
+            }
             if settings.liveDesktopWallpaperEnabled {
                 scheduleDesktopWallpaperRefresh()
             }
+            if wallpaperStyle.background == .skies {
+                ensureSelectedSkiesDownloaded(refreshDesktopAfter: false)
+            }
         } catch {
-            showToast(t("wall_error"))
+            if !silent {
+                showToast(t("wall_error"))
+            }
+        }
+    }
+
+    /// Ensures any selected Night Skies (prioritizing the current prayer slot) are downloaded in 4K for macOS.
+    public func ensureSelectedSkiesDownloaded(refreshDesktopAfter: Bool, showDoneToast: Bool = false) {
+        var ordered: [NightSky] = []
+        let activeSky = wallpaperStyle.background == .skies ? wallpaperStyle.sky(at: currentSchedule.prayerSlot) : nil
+        if let activeSky, !nightSkyStore.isInstalled(activeSky) {
+            ordered.append(activeSky)
+        }
+        if wallpaperStyle.background == .skies {
+            for s in wallpaperStyle.skies where !ordered.contains(s) && !nightSkyStore.isInstalled(s) {
+                ordered.append(s)
+            }
+        }
+        if settings.alarmBackground == .sky,
+           let alarmSky = NightSky.fromAssetName(settings.alarmSky),
+           !ordered.contains(alarmSky),
+           !nightSkyStore.isInstalled(alarmSky) {
+            ordered.append(alarmSky)
+        }
+
+        guard !ordered.isEmpty else {
+            if refreshDesktopAfter {
+                refreshDesktopWallpaperNow(silent: !showDoneToast)
+            }
+            return
+        }
+
+        if skyHydrationTask != nil { return }
+        isDownloadingWallpapers = true
+        let storeRef = nightSkyStore
+        skyHydrationTask = Task { [weak self] in
+            defer {
+                Task { @MainActor [weak self] in
+                    self?.isDownloadingWallpapers = false
+                    self?.skyHydrationTask = nil
+                }
+            }
+            var refreshedCurrent = false
+            for sky in ordered {
+                if Task.isCancelled { break }
+                do {
+                    _ = try await storeRef.download(sky: sky)
+                    if sky == activeSky && refreshDesktopAfter && !refreshedCurrent {
+                        refreshedCurrent = true
+                        await MainActor.run { [weak self] in
+                            self?.refreshDesktopWallpaperNow(silent: !showDoneToast)
+                        }
+                    }
+                } catch {
+                    continue
+                }
+            }
+            if refreshDesktopAfter && !refreshedCurrent {
+                await MainActor.run { [weak self] in
+                    self?.refreshDesktopWallpaperNow(silent: !showDoneToast)
+                }
+            }
+        }
+    }
+
+    /// Removes the obsolete portrait `night-skies-v1` cache directory so macOS only retains 4K Mac skies.
+    private func cleanupLegacyPhoneNightSkiesIfNeeded() {
+        let legacyDir = dataStore.baseDirectory.appendingPathComponent("night-skies-v1", isDirectory: true)
+        if FileManager.default.fileExists(atPath: legacyDir.path) {
+            try? FileManager.default.removeItem(at: legacyDir)
         }
     }
 
@@ -891,7 +981,7 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
         let delay = max(5.0, countdown.refreshAt.timeIntervalSinceNow)
         wallpaperTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
             Task { @MainActor in
-                self?.refreshDesktopWallpaperNow()
+                self?.refreshDesktopWallpaperNow(silent: true)
             }
         }
     }

@@ -162,6 +162,18 @@ struct WallpaperEditorView: View {
             .padding(14)
             .meeqatCard(radius: 16)
 
+            if store.isDownloadingWallpapers {
+                HStack(spacing: 8) {
+                    ProgressView().controlSize(.small)
+                    Text("Downloading 4K Mac Night Skies…")
+                        .font(MeeqatFonts.labelSmall())
+                        .foregroundStyle(MeeqatColors.champagneGold)
+                }
+                .padding(.horizontal, 12)
+                .padding(.vertical, 8)
+                .meeqatCard(elevated: true, radius: 12)
+            }
+
             if let statusError {
                 Text(statusError)
                     .font(MeeqatFonts.labelSmall())
@@ -188,6 +200,9 @@ struct WallpaperEditorView: View {
             renderPreview(sched: sched, label: label)
         }
         .onChange(of: draft) { _, _ in
+            renderPreview(sched: store.currentSchedule, label: WallpaperCountdown(schedule: store.currentSchedule).label(language: store.languageCode))
+        }
+        .onChange(of: store.isDownloadingWallpapers) { _, _ in
             renderPreview(sched: store.currentSchedule, label: WallpaperCountdown(schedule: store.currentSchedule).label(language: store.languageCode))
         }
         .sheet(isPresented: $showingPositionEditor) {
@@ -219,6 +234,19 @@ struct WallpaperEditorView: View {
         let bg = WallpaperRenderer.loadWallpaperImage(style: draft, period: sched.scenePeriod, sky: sky, nightSkyStore: store.nightSkyStore)
         if let rendered = WallpaperRenderer.render(style: draft, image: bg, label: label, width: 960, height: 600) {
             previewImage = NSImage(cgImage: rendered.image, size: NSSize(width: 480, height: 300))
+        }
+        if draft.background == .skies, let sky, bg == nil {
+            let currentDraft = draft
+            let skyStore = store.nightSkyStore
+            Task {
+                if let thumb = try? await skyStore.preview(for: sky),
+                   let rendered = WallpaperRenderer.render(style: currentDraft, image: thumb, label: label, width: 960, height: 600) {
+                    await MainActor.run {
+                        previewImage = NSImage(cgImage: rendered.image, size: NSSize(width: 480, height: 300))
+                    }
+                }
+            }
+            store.ensureSelectedSkiesDownloaded(refreshDesktopAfter: store.settings.liveDesktopWallpaperEnabled)
         }
     }
 }

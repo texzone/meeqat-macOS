@@ -334,8 +334,12 @@ public final class NightSkyStore: @unchecked Sendable {
         return WallpaperRenderer.loadCGImage(from: url)
     }
 
+    public func isInstalled(_ sky: NightSky) -> Bool {
+        sky.asset.matches(fileURL: localURL(for: sky.asset))
+    }
+
     public func installed() -> [NightSky] {
-        NightSky.allCases.filter { $0.asset.matches(fileURL: localURL(for: $0.asset)) }
+        NightSky.allCases.filter { isInstalled($0) }
     }
 
     public func preview(for sky: NightSky) async throws -> CGImage {
