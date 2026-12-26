@@ -359,6 +359,7 @@ public enum SettingsShareCodec {
     public static let formatVersion = 1
     private static let macOSExtrasTag: UInt8 = 0x10
     private static let alertExtrasTag: UInt8 = 0x11
+    private static let wallpaperExtrasTag: UInt8 = 0x12
     private static let maxDecompressedBytes = 32_768
     private static let maxAlarmRules = 64
     private static let maxStringBytes = 200
@@ -499,6 +500,16 @@ public enum SettingsShareCodec {
             payload.append(alertExtrasTag)
             appendVarUint(alertBytes.count, to: &payload)
             payload.append(contentsOf: alertBytes)
+        }
+
+        // Forward-compatible TLV (0x12) for wallpaper overlay flags when non-default (e.g. showText == false).
+        if categories.contains(.wallpaper) && !wallpaperStyle.showText {
+            let wallExtWriter = BitWriter()
+            wallExtWriter.writeBit(wallpaperStyle.showText)
+            let wallExtBytes = wallExtWriter.finishBytes()
+            payload.append(wallpaperExtrasTag)
+            appendVarUint(wallExtBytes.count, to: &payload)
+            payload.append(contentsOf: wallExtBytes)
         }
 
         // Optional TLV trailer for macOS-only settings (ignored cleanly by Android/iOS).
@@ -680,6 +691,13 @@ public enum SettingsShareCodec {
                         enabledTargetsMask: targets,
                         playSound: sound
                     )
+                }
+            } else if tag == wallpaperExtrasTag {
+                let extReader = BitReader(bytes: slice)
+                let showText = try extReader.readBit()
+                if var wall = bundle.wallpaper {
+                    wall.style.showText = showText
+                    bundle.wallpaper = wall
                 }
             } else {
                 // Unknown or other-platform TLV block: ignore safely.

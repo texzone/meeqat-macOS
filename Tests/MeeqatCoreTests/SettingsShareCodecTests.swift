@@ -525,4 +525,49 @@ struct SettingsShareCodecTests {
         #expect(decFromAndroid.personalization?.appLanguageCode == "tr")
         #expect(decFromAndroid.wallpaper?.style.skies == [.aurora, .forestCanopy])
     }
+
+    @Test func wallpaperShowTextFalseRoundTripsViaTlv12WithoutBreakingDefaultCodes() throws {
+        let hiddenWall = WallpaperStyle(background: .skies, skies: [.aurora], showText: false)
+        let visibleWall = WallpaperStyle(background: .skies, skies: [.aurora], showText: true)
+
+        let hiddenCode = try SettingsShareCodec.encode(
+            settings: AppSettings(),
+            alarmRules: [],
+            alarmDefaults: AlarmDefaults(),
+            wallpaperStyle: hiddenWall,
+            categories: [.wallpaper],
+            includeMacOSExtras: false
+        )
+        let visibleCode = try SettingsShareCodec.encode(
+            settings: AppSettings(),
+            alarmRules: [],
+            alarmDefaults: AlarmDefaults(),
+            wallpaperStyle: visibleWall,
+            categories: [.wallpaper],
+            includeMacOSExtras: false
+        )
+        #expect(hiddenCode != visibleCode)
+
+        let decodedHidden = try SettingsShareCodec.decode(hiddenCode)
+        #expect(decodedHidden.ignoredPlatformExtrasCount == 0)
+        #expect(decodedHidden.wallpaper?.style.background == .skies)
+        #expect(decodedHidden.wallpaper?.style.skies == [.aurora])
+        #expect(decodedHidden.wallpaper?.style.showText == false)
+
+        let decodedVisible = try SettingsShareCodec.decode(visibleCode)
+        #expect(decodedVisible.wallpaper?.style.showText == true)
+
+        let applied = SettingsShareCodec.apply(
+            decodedHidden,
+            selectedCategories: [.wallpaper],
+            toSettings: AppSettings(),
+            currentAlarmRules: [],
+            currentAlarmDefaults: AlarmDefaults(),
+            currentWallpaperStyle: WallpaperStyle(showText: true),
+            hasLocalCustomAudio: false,
+            hasLocalAlarmPhoto: false,
+            hasLocalWallpaperPhoto: false
+        )
+        #expect(applied.wallpaperStyle.showText == false)
+    }
 }

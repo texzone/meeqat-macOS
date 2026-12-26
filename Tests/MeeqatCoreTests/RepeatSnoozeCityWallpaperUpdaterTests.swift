@@ -100,6 +100,29 @@ struct RepeatSnoozeCityWallpaperUpdaterTests {
             let rendered = try #require(WallpaperRenderer.render(style: style, image: img, label: lbl, width: 640, height: 400))
             #expect(CGRect(x: 0, y: 0, width: 640, height: 400).contains(rendered.labelBounds))
         }
+
+        // Hiding text renders pure background with empty bounds, skips minute ticks, and preserves Codable backwards compatibility
+        let hiddenStyle = WallpaperStyle(background: .night, serif: true, gold: true, showText: false)
+        let hiddenRender = try #require(WallpaperRenderer.render(style: hiddenStyle, image: nil, label: lbl, width: 320, height: 200))
+        let noLabelRender = try #require(WallpaperRenderer.render(style: WallpaperStyle(background: .night), image: nil, label: nil, width: 320, height: 200))
+        #expect(hiddenRender.labelBounds == .zero)
+        #expect(hiddenRender.image.dataProvider?.data as Data? == noLabelRender.image.dataProvider?.data as Data?)
+
+        let midWindowSched = PrayerSchedule(settings: settings, now: times.dhuhr.addingTimeInterval(-33 * 60))
+        let tickWithText = WallpaperCountdown.nextRefreshDate(schedule: midWindowSched, showText: true)
+        let tickWithoutText = WallpaperCountdown.nextRefreshDate(schedule: midWindowSched, showText: false)
+        #expect(tickWithoutText > tickWithText)
+        #expect(tickWithoutText == min(midWindowSched.refreshAt, midWindowSched.sceneRefreshAt ?? midWindowSched.refreshAt))
+
+        let legacyJson = #"{"background":"LAKE","x":0.1,"y":0.4,"crop":50,"size":21,"serif":true,"gold":false,"photoRevision":0,"inset":0.05,"fitPhoto":true,"skies":[],"firstSlot":0}"#
+        let decodedLegacy = try JSONDecoder().decode(WallpaperStyle.self, from: Data(legacyJson.utf8))
+        #expect(decodedLegacy.showText == true)
+        #expect(decodedLegacy.background == .lake)
+        #expect(decodedLegacy.size == 21)
+
+        let encodedHidden = try JSONEncoder().encode(hiddenStyle)
+        let decodedHidden = try JSONDecoder().decode(WallpaperStyle.self, from: encodedHidden)
+        #expect(decodedHidden.showText == false)
     }
 
     @Test func nightSkyCatalogHas60Mac4KSkiesAcross6AlbumsAndSha256InstallWorks() throws {

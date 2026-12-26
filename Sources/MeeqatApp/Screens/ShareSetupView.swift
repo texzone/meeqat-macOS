@@ -414,9 +414,13 @@ struct ShareSetupView: View {
                 w.style.background == .skies
                     ? store.tf("share_preview_skies_count", w.style.skies.count)
                     : store.t(w.style.background.labelKey),
-                "\(w.style.size)pt",
             ]
-            if w.style.gold { parts.append(store.t("wall_gold")) }
+            if w.style.showText {
+                parts.append("\(w.style.size)pt")
+                if w.style.gold { parts.append(store.t("wall_gold")) }
+            } else {
+                parts.append("\(store.t("wall_show_text")): \(store.t("off_state"))")
+            }
             return parts.joined(separator: " · ")
         case .personalization:
             guard let p = bundle.personalization else { return "" }

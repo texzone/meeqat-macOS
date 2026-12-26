@@ -46,6 +46,7 @@ public struct WallpaperStyle: Hashable, Codable, Sendable {
     public var skies: [NightSky]
     public var firstSlot: Int64
     public var customPhotoPath: String?
+    public var showText: Bool
 
     public init(
         background: WallpaperBackground = .night,
@@ -60,7 +61,8 @@ public struct WallpaperStyle: Hashable, Codable, Sendable {
         fitPhoto: Bool = true,
         skies: [NightSky] = [],
         firstSlot: Int64 = 0,
-        customPhotoPath: String? = nil
+        customPhotoPath: String? = nil,
+        showText: Bool = true
     ) {
         self.background = background
         self.x = min(max(0, x), 1)
@@ -75,6 +77,32 @@ public struct WallpaperStyle: Hashable, Codable, Sendable {
         self.skies = skies
         self.firstSlot = firstSlot
         self.customPhotoPath = customPhotoPath
+        self.showText = showText
+    }
+
+    private enum CodingKeys: String, CodingKey {
+        case background, x, y, crop, size, serif, gold, photoRevision, inset, fitPhoto, skies, firstSlot, customPhotoPath, showText
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        let d = WallpaperStyle()
+        self.init(
+            background: try c.decodeIfPresent(WallpaperBackground.self, forKey: .background) ?? d.background,
+            x: try c.decodeIfPresent(Float.self, forKey: .x) ?? d.x,
+            y: try c.decodeIfPresent(Float.self, forKey: .y) ?? d.y,
+            crop: try c.decodeIfPresent(Int.self, forKey: .crop) ?? d.crop,
+            size: try c.decodeIfPresent(Int.self, forKey: .size) ?? d.size,
+            serif: try c.decodeIfPresent(Bool.self, forKey: .serif) ?? d.serif,
+            gold: try c.decodeIfPresent(Bool.self, forKey: .gold) ?? d.gold,
+            photoRevision: try c.decodeIfPresent(Int.self, forKey: .photoRevision) ?? d.photoRevision,
+            inset: try c.decodeIfPresent(Float.self, forKey: .inset) ?? d.inset,
+            fitPhoto: try c.decodeIfPresent(Bool.self, forKey: .fitPhoto) ?? d.fitPhoto,
+            skies: try c.decodeIfPresent([NightSky].self, forKey: .skies) ?? d.skies,
+            firstSlot: try c.decodeIfPresent(Int64.self, forKey: .firstSlot) ?? d.firstSlot,
+            customPhotoPath: try c.decodeIfPresent(String.self, forKey: .customPhotoPath) ?? d.customPhotoPath,
+            showText: try c.decodeIfPresent(Bool.self, forKey: .showText) ?? true
+        )
     }
 
     public func sky(at slot: Int64) -> NightSky? {
@@ -112,6 +140,13 @@ public struct WallpaperCountdown: Sendable {
         let candidates = [schedule.refreshAt, schedule.sceneRefreshAt ?? schedule.refreshAt, nextTick]
         self.refreshAt = candidates.min() ?? schedule.refreshAt
         self.customName = schedule.settings.customNameOrNull(upcoming)
+    }
+
+    public static func nextRefreshDate(schedule: PrayerSchedule, showText: Bool) -> Date {
+        if showText {
+            return WallpaperCountdown(schedule: schedule).refreshAt
+        }
+        return min(schedule.refreshAt, schedule.sceneRefreshAt ?? schedule.refreshAt)
     }
 
     public func label(language: String? = nil) -> WallpaperLabel {
@@ -257,7 +292,7 @@ public enum WallpaperRenderer {
         drawBackground(in: ctx, style: style, image: image, w: w, h: h)
 
         var labelBounds = CGRect.zero
-        if let label {
+        if style.showText, let label {
             labelBounds = drawLabel(in: ctx, style: style, label: label, w: w, h: h)
         }
 
@@ -594,7 +629,7 @@ public enum WallpaperRenderer {
         let primaryScreen = NSScreen.main ?? screens.first
         let sky = style.sky(at: schedule.prayerSlot)
         let bgImage = loadWallpaperImage(style: style, period: schedule.scenePeriod, sky: sky, nightSkyStore: nightSkyStore)
-        let label = WallpaperCountdown(schedule: schedule).label(language: language)
+        let label = style.showText ? WallpaperCountdown(schedule: schedule).label(language: language) : nil
 
         // Alternate filenames so macOS WindowServer immediately reloads the updated desktop image.
         let stamp = Int(Date().timeIntervalSince1970)

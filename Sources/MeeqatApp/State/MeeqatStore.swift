@@ -977,8 +977,8 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
     public func scheduleDesktopWallpaperRefresh() {
         wallpaperTimer?.invalidate()
         guard settings.liveDesktopWallpaperEnabled else { return }
-        let countdown = WallpaperCountdown(schedule: currentSchedule)
-        let delay = max(5.0, countdown.refreshAt.timeIntervalSinceNow)
+        let nextRefresh = WallpaperCountdown.nextRefreshDate(schedule: currentSchedule, showText: wallpaperStyle.showText)
+        let delay = max(5.0, nextRefresh.timeIntervalSinceNow)
         wallpaperTimer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
             Task { @MainActor in
                 self?.refreshDesktopWallpaperNow(silent: true)

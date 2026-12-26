@@ -22,7 +22,9 @@ struct WallpaperEditorView: View {
             HStack(alignment: .top, spacing: 16) {
                 // Live Wallpaper Preview
                 Button {
-                    showingPositionEditor = true
+                    if draft.showText {
+                        showingPositionEditor = true
+                    }
                 } label: {
                     ZStack {
                         if let previewImage {
@@ -40,6 +42,7 @@ struct WallpaperEditorView: View {
                     .overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(MeeqatColors.champagneGold.opacity(0.4), lineWidth: 1))
                 }
                 .buttonStyle(.plain)
+                .disabled(!draft.showText)
 
                 // Background Choices
                 VStack(spacing: 8) {
@@ -112,14 +115,6 @@ struct WallpaperEditorView: View {
 
             // Position & Style Controls
             VStack(alignment: .leading, spacing: 10) {
-                Button {
-                    showingPositionEditor = true
-                } label: {
-                    Label(store.t("wall_position"), systemImage: "arrow.up.and.down.and.arrow.left.and.right")
-                        .frame(maxWidth: .infinity)
-                }
-                .buttonStyle(MeeqatSecondaryButtonStyle(accent: true))
-
                 if photo {
                     Toggle(store.t("wall_fit"), isOn: $draft.fitPhoto)
                         .toggleStyle(.switch)
@@ -134,27 +129,47 @@ struct WallpaperEditorView: View {
                     }
                 }
 
-                HStack {
-                    Text(store.t("wall_size")).foregroundStyle(MeeqatColors.ivoryText)
-                    Slider(value: Binding(get: { Double(draft.size) }, set: { draft.size = Int($0.rounded()) }), in: 14...30)
-                        .tint(MeeqatColors.champagneGold)
-                    Text("\(draft.size)").font(MeeqatFonts.tabularTime(13)).foregroundStyle(MeeqatColors.champagneGold).frame(width: 28)
-                }
+                Toggle(store.t("wall_show_text"), isOn: $draft.showText.animation(.easeInOut(duration: 0.18)))
+                    .toggleStyle(.switch)
+                    .tint(MeeqatColors.champagneGold)
+                    .foregroundStyle(MeeqatColors.ivoryText)
 
-                HStack(spacing: 20) {
-                    Toggle(store.t("wall_serif"), isOn: $draft.serif)
-                        .toggleStyle(.switch).tint(MeeqatColors.champagneGold).foregroundStyle(MeeqatColors.ivoryText)
-                    Toggle(store.t("wall_gold"), isOn: $draft.gold)
-                        .toggleStyle(.switch).tint(MeeqatColors.champagneGold).foregroundStyle(MeeqatColors.ivoryText)
-                }
-
-                Toggle("Auto-update Desktop Wallpaper at each prayer & minute", isOn: Binding(
-                    get: { store.settings.liveDesktopWallpaperEnabled },
-                    set: { on in
-                        store.updateSettings { $0.liveDesktopWallpaperEnabled = on }
-                        if on { store.refreshDesktopWallpaperNow() }
+                if draft.showText {
+                    Button {
+                        showingPositionEditor = true
+                    } label: {
+                        Label(store.t("wall_position"), systemImage: "arrow.up.and.down.and.arrow.left.and.right")
+                            .frame(maxWidth: .infinity)
                     }
-                ))
+                    .buttonStyle(MeeqatSecondaryButtonStyle(accent: true))
+
+                    HStack {
+                        Text(store.t("wall_size")).foregroundStyle(MeeqatColors.ivoryText)
+                        Slider(value: Binding(get: { Double(draft.size) }, set: { draft.size = Int($0.rounded()) }), in: 14...30)
+                            .tint(MeeqatColors.champagneGold)
+                        Text("\(draft.size)").font(MeeqatFonts.tabularTime(13)).foregroundStyle(MeeqatColors.champagneGold).frame(width: 28)
+                    }
+
+                    HStack(spacing: 20) {
+                        Toggle(store.t("wall_serif"), isOn: $draft.serif)
+                            .toggleStyle(.switch).tint(MeeqatColors.champagneGold).foregroundStyle(MeeqatColors.ivoryText)
+                        Toggle(store.t("wall_gold"), isOn: $draft.gold)
+                            .toggleStyle(.switch).tint(MeeqatColors.champagneGold).foregroundStyle(MeeqatColors.ivoryText)
+                    }
+                }
+
+                Toggle(
+                    draft.showText
+                        ? "Auto-update Desktop Wallpaper at each prayer & minute"
+                        : "Auto-update Desktop Wallpaper at each prayer",
+                    isOn: Binding(
+                        get: { store.settings.liveDesktopWallpaperEnabled },
+                        set: { on in
+                            store.updateSettings { $0.liveDesktopWallpaperEnabled = on }
+                            if on { store.refreshDesktopWallpaperNow() }
+                        }
+                    )
+                )
                 .toggleStyle(.switch)
                 .tint(MeeqatColors.champagneGold)
                 .foregroundStyle(MeeqatColors.ivoryText)
@@ -230,9 +245,10 @@ struct WallpaperEditorView: View {
     }
 
     private func renderPreview(sched: PrayerSchedule, label: WallpaperLabel) {
+        let effectiveLabel: WallpaperLabel? = draft.showText ? label : nil
         let sky = draft.sky(at: sched.prayerSlot)
         let bg = WallpaperRenderer.loadWallpaperImage(style: draft, period: sched.scenePeriod, sky: sky, nightSkyStore: store.nightSkyStore)
-        if let rendered = WallpaperRenderer.render(style: draft, image: bg, label: label, width: 960, height: 600) {
+        if let rendered = WallpaperRenderer.render(style: draft, image: bg, label: effectiveLabel, width: 960, height: 600) {
             previewImage = NSImage(cgImage: rendered.image, size: NSSize(width: 480, height: 300))
         }
         if draft.background == .skies, let sky, bg == nil {
@@ -240,7 +256,7 @@ struct WallpaperEditorView: View {
             let skyStore = store.nightSkyStore
             Task {
                 if let thumb = try? await skyStore.preview(for: sky),
-                   let rendered = WallpaperRenderer.render(style: currentDraft, image: thumb, label: label, width: 960, height: 600) {
+                   let rendered = WallpaperRenderer.render(style: currentDraft, image: thumb, label: effectiveLabel, width: 960, height: 600) {
                     await MainActor.run {
                         previewImage = NSImage(cgImage: rendered.image, size: NSSize(width: 480, height: 300))
                     }
