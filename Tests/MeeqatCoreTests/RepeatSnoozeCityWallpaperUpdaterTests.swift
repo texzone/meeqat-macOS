@@ -235,6 +235,80 @@ struct RepeatSnoozeCityWallpaperUpdaterTests {
         #expect(info.sha256Asset != nil)
     }
 
+    @Test func releaseNotesMarkdownParsesFullGitHubReleaseCleanly() throws {
+        let md = """
+        <!-- hidden comment -->
+        ## Randomize Night Skies wallpaper order
+
+        Shuffle your rotating 4K Night Skies lineup with *one* click (`meeqat_state_v1` preserved).
+
+        - **Randomize order (Settings → Desktop wallpaper)** — Click **Randomize order** right next to `Auto-update` to shuffle your rotation immediately.
+          - Sub-detail with ~~old~~ new behavior and [Release page](https://github.com/texzone/meeqat-macOS) plus [unsafe](javascript:alert(1)).
+        1. First numbered step
+        2. Second numbered step
+
+        > Note: works offline once skies are downloaded.
+
+        ---
+
+        ```sh
+        shasum -a 256 Meeqat-1.0.26-macOS-arm64.zip
+        ```
+
+        **Full Changelog**: https://github.com/texzone/meeqat-macOS/compare/v1.0.25...v1.0.26
+        """
+
+        let blocks = ReleaseNotesMarkdown.parse(md)
+        #expect(blocks.count == 10)
+        #expect(blocks[0] == .heading(level: 2, runs: [MarkdownRun(text: "Randomize Night Skies wallpaper order")]))
+
+        if case .paragraph(let introRuns) = blocks[1] {
+            #expect(introRuns.contains { $0.text == "one" && $0.italic })
+            #expect(introRuns.contains { $0.text == "meeqat_state_v1" && $0.code && !$0.italic })
+        } else {
+            Issue.record("Expected paragraph at index 1")
+        }
+
+        if case .bulletItem(let depth, let runs) = blocks[2] {
+            #expect(depth == 0)
+            #expect(runs.first == MarkdownRun(text: "Randomize order (Settings → Desktop wallpaper)", bold: true))
+            #expect(runs.contains { $0.text == "Auto-update" && $0.code })
+        } else {
+            Issue.record("Expected bulletItem at index 2")
+        }
+
+        if case .bulletItem(let depth, let subRuns) = blocks[3] {
+            #expect(depth == 1)
+            #expect(subRuns.contains { $0.text == "old" && $0.strikethrough })
+            #expect(subRuns.contains { $0.text == "Release page" && $0.linkURL == "https://github.com/texzone/meeqat-macOS" })
+            #expect(subRuns.contains { $0.text.contains("unsafe") && $0.linkURL == nil })
+            #expect(!subRuns.contains { $0.linkURL?.contains("javascript") == true })
+        } else {
+            Issue.record("Expected nested bulletItem at index 3")
+        }
+
+        #expect(blocks[4] == .numberedItem(number: "1", depth: 0, runs: [MarkdownRun(text: "First numbered step")]))
+        #expect(blocks[5] == .numberedItem(number: "2", depth: 0, runs: [MarkdownRun(text: "Second numbered step")]))
+        #expect(blocks[6] == .blockquote(runs: [MarkdownRun(text: "Note: works offline once skies are downloaded.")]))
+        #expect(blocks[7] == .divider)
+        #expect(blocks[8] == .codeBlock(language: "sh", code: "shasum -a 256 Meeqat-1.0.26-macOS-arm64.zip"))
+
+        if case .paragraph(let footerRuns) = blocks[9] {
+            #expect(footerRuns.contains {
+                $0.text == "v1.0.25...v1.0.26" && $0.linkURL == "https://github.com/texzone/meeqat-macOS/compare/v1.0.25...v1.0.26"
+            })
+        } else {
+            Issue.record("Expected changelog link paragraph at index 9")
+        }
+
+        // Underscores inside identifiers must not trigger italic
+        let snakeRuns = ReleaseNotesMarkdown.parseInline("Keep meeqat_state_v1 intact.")
+        #expect(snakeRuns == [MarkdownRun(text: "Keep meeqat_state_v1 intact.")])
+
+        let formattedDate = ReleaseNotesMarkdown.formatPublishedDate("2026-12-25T19:35:00Z", locale: Locale(identifier: "en_US"))
+        #expect(formattedDate == "Dec 25, 2026")
+    }
+
     @Test func all9LocalizationsHaveCompleteKeysAndCompassMathUnwrapsShortestArc() {
         let baseKeys = MeeqatLocalizer.shared.allKeys(for: "en")
         #expect(baseKeys.count > 450)

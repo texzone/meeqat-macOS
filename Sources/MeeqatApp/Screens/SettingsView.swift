@@ -1058,16 +1058,38 @@ struct SettingsView: View {
                         .font(MeeqatFonts.labelMedium())
                         .foregroundStyle(MeeqatColors.coralAlert)
                 case .available(let rel):
-                    VStack(alignment: .leading, spacing: 10) {
+                    VStack(alignment: .leading, spacing: 12) {
                         Rectangle().fill(MeeqatColors.hairline).frame(height: 1)
-                        Text("\(store.t("available")) · \(rel.tagName)")
-                            .font(MeeqatFonts.titleMedium()).foregroundStyle(MeeqatColors.champagneGold)
-                        if !rel.body.isEmpty {
-                            Text(String(rel.body.prefix(400)))
-                                .font(MeeqatFonts.labelSmall()).foregroundStyle(MeeqatColors.mutedIvory)
+                        HStack(alignment: .firstTextBaseline, spacing: 8) {
+                            Text("\(store.t("available")) · \(rel.tagName)")
+                                .font(MeeqatFonts.titleMedium(15.5))
+                                .foregroundStyle(MeeqatColors.champagneGold)
+                            Spacer()
+                            let meta: [String] = {
+                                var parts: [String] = []
+                                if let dateStr = ReleaseNotesMarkdown.formatPublishedDate(rel.publishedAt, locale: store.locale) {
+                                    parts.append(dateStr)
+                                }
+                                if let bytes = rel.macAsset?.sizeBytes, bytes > 0 {
+                                    parts.append(ByteCountFormatter.string(fromByteCount: bytes, countStyle: .file))
+                                }
+                                return parts
+                            }()
+                            if !meta.isEmpty {
+                                Text(meta.joined(separator: " · "))
+                                    .font(MeeqatFonts.labelSmall(11.5))
+                                    .foregroundStyle(MeeqatColors.mutedIvory)
+                            }
                         }
-                        Button(store.t("download_update")) { store.downloadUpdate(rel) }
-                            .buttonStyle(MeeqatPrimaryButtonStyle(compact: false))
+                        if !rel.body.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+                            ReleaseNotesView(markdown: rel.body)
+                        }
+                        Button {
+                            store.downloadUpdate(rel)
+                        } label: {
+                            Label(store.t("download_update"), systemImage: "arrow.down.circle")
+                        }
+                        .buttonStyle(MeeqatPrimaryButtonStyle(compact: false))
                     }
                 case .downloading(let rel, let dl, let total):
                     let pct = total > 0 ? Double(dl) / Double(total) : 0
