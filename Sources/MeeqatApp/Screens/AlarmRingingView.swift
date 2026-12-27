@@ -17,6 +17,7 @@ struct AlarmRingingView: View {
         let canSnooze = payload.deadline(kind: .standard, nowMs: nowMs) != nil
         let superDue = payload.deadline(kind: .superSnooze, nowMs: nowMs)
         let finalDue = payload.deadline(kind: .finalReminder, nowMs: nowMs)
+        let statusText = payload.dynamicStatusText(at: nowMs, language: store.languageCode)
         let windowEndText: String = payload.occurrence.endMillis == Int64.max
             ? ""
             : FormattingHelpers.formatTime(Date(timeIntervalSince1970: Double(payload.occurrence.endMillis) / 1000.0), timeZone: tz, locale: store.locale)
@@ -58,10 +59,11 @@ struct AlarmRingingView: View {
                     Text(payload.prayerName)
                         .font(MeeqatFonts.displaySerif(preview ? 24 : 48))
                         .foregroundStyle(.white)
-                    if !payload.ruleDescription.isEmpty {
-                        Text(payload.ruleDescription)
+                    if !statusText.isEmpty {
+                        Text(statusText)
                             .font(MeeqatFonts.labelMedium(preview ? 9 : 13))
                             .foregroundStyle(MeeqatColors.champagneGold)
+                            .multilineTextAlignment(.center)
                             .padding(.horizontal, preview ? 8 : 16)
                             .padding(.vertical, preview ? 3 : 6)
                             .background(Capsule().fill(MeeqatColors.champagneGold.opacity(0.14)))

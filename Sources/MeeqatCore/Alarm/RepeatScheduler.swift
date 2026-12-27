@@ -4,25 +4,40 @@ public struct RepeatSpec: Hashable, Codable, Sendable {
     public let key: String
     public let minutes: Int
     public let endMillis: Int64
+    public let windowStartMillis: Int64
 
     public var isAlarm: Bool { key.hasPrefix("alarm/") }
 
-    public init(key: String, minutes: Int, endMillis: Int64) {
+    public init(key: String, minutes: Int, endMillis: Int64, windowStartMillis: Int64 = 0) {
         self.key = key
         self.minutes = minutes
         self.endMillis = endMillis
+        self.windowStartMillis = windowStartMillis
     }
 
-    public static func alarm(id: Int64, start: Date, minutes: Int, end: Date) -> RepeatSpec {
+    private enum CodingKeys: String, CodingKey {
+        case key, minutes, endMillis, windowStartMillis
+    }
+
+    public init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: CodingKeys.self)
+        self.key = try c.decode(String.self, forKey: .key)
+        self.minutes = try c.decode(Int.self, forKey: .minutes)
+        self.endMillis = try c.decode(Int64.self, forKey: .endMillis)
+        self.windowStartMillis = try c.decodeIfPresent(Int64.self, forKey: .windowStartMillis) ?? 0
+    }
+
+    public static func alarm(id: Int64, start: Date, minutes: Int, end: Date, windowStart: Date? = nil) -> RepeatSpec {
         let startMs = Int64((start.timeIntervalSince1970 * 1000.0).rounded())
         let endMs = Int64((end.timeIntervalSince1970 * 1000.0).rounded())
-        return RepeatSpec(key: "alarm/\(id)/\(startMs)", minutes: minutes, endMillis: endMs)
+        let winStartMs = windowStart.map { Int64(($0.timeIntervalSince1970 * 1000.0).rounded()) } ?? 0
+        return RepeatSpec(key: "alarm/\(id)/\(startMs)", minutes: minutes, endMillis: endMs, windowStartMillis: winStartMs)
     }
 
     public static func notification(prayer: PrayerType, start: Date, minutes: Int, end: Date) -> RepeatSpec {
         let startMs = Int64((start.timeIntervalSince1970 * 1000.0).rounded())
         let endMs = Int64((end.timeIntervalSince1970 * 1000.0).rounded())
-        return RepeatSpec(key: "notification/\(prayer.storageKey)/\(startMs)", minutes: minutes, endMillis: endMs)
+        return RepeatSpec(key: "notification/\(prayer.storageKey)/\(startMs)", minutes: minutes, endMillis: endMs, windowStartMillis: startMs)
     }
 }
 
@@ -56,6 +71,9 @@ public struct ActiveAlarmPayload: Hashable, Codable, Sendable {
     public let prayer: PrayerType
     public let prayerName: String
     public let ruleDescription: String
+    public let customLabel: String
+    public let progressDisplay: AlertProgressDisplay
+    public let isSnoozed: Bool
     public let sound: MeeqatSound
     public let playbackDuration: AlarmPlaybackDuration
     public let crescendo: Bool
@@ -76,6 +94,9 @@ public struct ActiveAlarmPayload: Hashable, Codable, Sendable {
         prayer: PrayerType,
         prayerName: String,
         ruleDescription: String,
+        customLabel: String = "",
+        progressDisplay: AlertProgressDisplay = .both,
+        isSnoozed: Bool = false,
         sound: MeeqatSound,
         playbackDuration: AlarmPlaybackDuration,
         crescendo: Bool,
@@ -95,6 +116,9 @@ public struct ActiveAlarmPayload: Hashable, Codable, Sendable {
         self.prayer = prayer
         self.prayerName = prayerName
         self.ruleDescription = ruleDescription
+        self.customLabel = customLabel
+        self.progressDisplay = progressDisplay
+        self.isSnoozed = isSnoozed
         self.sound = sound
         self.playbackDuration = playbackDuration
         self.crescendo = crescendo
@@ -117,6 +141,28 @@ public struct ActiveAlarmPayload: Hashable, Codable, Sendable {
 
     public func deadline(kind: SnoozeKind, nowMs: Int64) -> Int64? {
         snoozeOptions.deadline(kind: kind, nowMs: nowMs, snoozeMinutes: snoozeMinutes, endMs: occurrence.endMillis)
+    }
+
+    public func dynamicStatusText(at nowMs: Int64, language: String? = nil) -> String {
+        let liveProgress = AlertProgressFormatter.formatWindow(
+            windowStartMillis: occurrence.windowStartMillis,
+            windowEndMillis: occurrence.endMillis,
+            nowMillis: nowMs,
+            display: progressDisplay,
+            language: language
+        )
+        var parts: [String] = []
+        let trimmedLabel = customLabel.trimmingCharacters(in: .whitespacesAndNewlines)
+        if let liveProgress {
+            if !trimmedLabel.isEmpty { parts.append(trimmedLabel) }
+            parts.append(liveProgress)
+        } else if !ruleDescription.isEmpty {
+            parts.append(ruleDescription)
+        }
+        if isSnoozed {
+            parts.append(MeeqatLocalizer.shared.string("snoozed", language: language))
+        }
+        return parts.joined(separator: " · ")
     }
 }
 

@@ -258,6 +258,7 @@ public struct ShareableSettingsBundle: Hashable, Sendable {
     public var appPreferences: AppPreferencesSharePayload?
     public var macOSExtras: MacOSShareExtras?
     public var alarmDeliveryMode: AlarmDeliveryMode?
+    public var alertProgressDisplay: AlertProgressDisplay?
     public var beforePrayerEnds: BeforePrayerEndsConfig?
     public var ignoredPlatformExtrasCount: Int
 
@@ -272,6 +273,7 @@ public struct ShareableSettingsBundle: Hashable, Sendable {
         appPreferences: AppPreferencesSharePayload? = nil,
         macOSExtras: MacOSShareExtras? = nil,
         alarmDeliveryMode: AlarmDeliveryMode? = nil,
+        alertProgressDisplay: AlertProgressDisplay? = nil,
         beforePrayerEnds: BeforePrayerEndsConfig? = nil,
         ignoredPlatformExtrasCount: Int = 0
     ) {
@@ -285,6 +287,7 @@ public struct ShareableSettingsBundle: Hashable, Sendable {
         self.appPreferences = appPreferences
         self.macOSExtras = macOSExtras
         self.alarmDeliveryMode = alarmDeliveryMode
+        self.alertProgressDisplay = alertProgressDisplay
         self.beforePrayerEnds = beforePrayerEnds
         self.ignoredPlatformExtrasCount = ignoredPlatformExtrasCount
     }
@@ -360,6 +363,7 @@ public enum SettingsShareCodec {
     private static let macOSExtrasTag: UInt8 = 0x10
     private static let alertExtrasTag: UInt8 = 0x11
     private static let wallpaperExtrasTag: UInt8 = 0x12
+    private static let alertProgressTag: UInt8 = 0x13
     private static let maxDecompressedBytes = 32_768
     private static let maxAlarmRules = 64
     private static let maxStringBytes = 200
@@ -510,6 +514,22 @@ public enum SettingsShareCodec {
             payload.append(wallpaperExtrasTag)
             appendVarUint(wallExtBytes.count, to: &payload)
             payload.append(contentsOf: wallExtBytes)
+        }
+
+        // Forward-compatible TLV (0x13) for AlertProgressDisplay when non-default (.both).
+        if (categories.contains(.alarms) || categories.contains(.notifications)) && settings.alertProgressDisplay != .both {
+            let progWriter = BitWriter()
+            let code: Int
+            switch settings.alertProgressDisplay {
+            case .both: code = 0
+            case .percentElapsed: code = 1
+            case .timeRemaining: code = 2
+            }
+            progWriter.writeBits(code, count: 2)
+            let progBytes = progWriter.finishBytes()
+            payload.append(alertProgressTag)
+            appendVarUint(progBytes.count, to: &payload)
+            payload.append(contentsOf: progBytes)
         }
 
         // Optional TLV trailer for macOS-only settings (ignored cleanly by Android/iOS).
@@ -699,6 +719,15 @@ public enum SettingsShareCodec {
                     wall.style.showText = showText
                     bundle.wallpaper = wall
                 }
+            } else if tag == alertProgressTag {
+                let extReader = BitReader(bytes: slice)
+                let code = try extReader.readBits(2)
+                switch code {
+                case 0: bundle.alertProgressDisplay = .both
+                case 1: bundle.alertProgressDisplay = .percentElapsed
+                case 2: bundle.alertProgressDisplay = .timeRemaining
+                default: throw ShareCodeError.corrupted
+                }
             } else {
                 // Unknown or other-platform TLV block: ignore safely.
                 bundle.ignoredPlatformExtrasCount += 1
@@ -829,6 +858,11 @@ public enum SettingsShareCodec {
         if effective.contains(.notifications), let notifs = bundle.notifications {
             settings.highReliabilityAthan = notifs.highReliabilityAthan
             settings.beforePrayerEnds = bundle.beforePrayerEnds ?? BeforePrayerEndsConfig()
+            if let prog = bundle.alertProgressDisplay {
+                settings.alertProgressDisplay = prog
+            } else if !effective.contains(.alarms) {
+                settings.alertProgressDisplay = .both
+            }
             for p in dailyPrayers {
                 let incoming = notifs.perPrayer[p] ?? PrayerNotificationShareEntry.defaultFor(p)
                 var cfg = settings.notificationConfig(for: p)
@@ -845,6 +879,7 @@ public enum SettingsShareCodec {
         if effective.contains(.alarms), let alarms = bundle.alarms {
             settings.alarmsMasterEnabled = alarms.alarmsMasterEnabled
             settings.alarmDeliveryMode = bundle.alarmDeliveryMode ?? .fullScreenAlarm
+            settings.alertProgressDisplay = bundle.alertProgressDisplay ?? .both
             settings.ishaWindowEndMode = alarms.ishaWindowEndMode
             settings.snoozeOptions = alarms.snoozeOptions
             settings.skippedAlarmDates = [:]

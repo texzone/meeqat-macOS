@@ -349,6 +349,31 @@ struct SettingsView: View {
                 Text(store.t("bpe_section_title")).font(MeeqatFonts.titleMedium()).foregroundStyle(MeeqatColors.champagneGold)
                 beforePrayerEndsCard
 
+                VStack(alignment: .leading, spacing: 8) {
+                    Text(store.t("alert_progress_title"))
+                        .font(MeeqatFonts.titleMedium(14))
+                        .foregroundStyle(MeeqatColors.ivoryText)
+                    Text(store.t("alert_progress_desc"))
+                        .font(MeeqatFonts.labelSmall())
+                        .foregroundStyle(MeeqatColors.mutedIvory)
+                    Picker("", selection: Binding(
+                        get: { store.settings.alertProgressDisplay },
+                        set: { mode in store.updateSettings { $0.alertProgressDisplay = mode } }
+                    )) {
+                        ForEach(AlertProgressDisplay.allCases) { mode in
+                            Text(store.t(mode.labelKey)).tag(mode)
+                        }
+                    }
+                    .labelsHidden()
+                    .pickerStyle(.segmented)
+                    Text(store.t(store.settings.alertProgressDisplay.exampleKey))
+                        .font(MeeqatFonts.labelSmall())
+                        .foregroundStyle(MeeqatColors.champagneGold)
+                }
+                .padding(14)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .meeqatCard(radius: 16)
+
                 Text(store.t("prayer_notifications")).font(MeeqatFonts.titleMedium()).foregroundStyle(MeeqatColors.champagneGold)
 
                 VStack(spacing: 8) {
@@ -538,12 +563,20 @@ struct SettingsView: View {
     // MARK: - 3. Alarm Settings (Backgrounds, Snooze Options, Ring Duration)
 
     private var alarmSettingsSection: some View {
-        let sampleSpec = RepeatSpec.alarm(id: -1, start: store.now, minutes: 0, end: store.now.addingTimeInterval(3600))
+        let sampleSpec = RepeatSpec.alarm(
+            id: -1,
+            start: store.now,
+            minutes: 0,
+            end: store.now.addingTimeInterval(29 * 60),
+            windowStart: store.now.addingTimeInterval(-29 * 60)
+        )
         let samplePayload = ActiveAlarmPayload(
             ruleId: -1,
             prayer: previewAlarmPrayer,
             prayerName: store.prayerName(previewAlarmPrayer),
             ruleDescription: store.t("desc_punctual"),
+            customLabel: "",
+            progressDisplay: store.settings.alertProgressDisplay,
             sound: store.settings.alarmSound,
             playbackDuration: store.settings.alarmPlaybackDuration,
             crescendo: true,
@@ -575,6 +608,36 @@ struct SettingsView: View {
                                     .font(MeeqatFonts.titleMedium(14))
                                     .foregroundStyle(active ? MeeqatColors.champagneGold : MeeqatColors.ivoryText)
                                 Text(store.t(mode.descriptionKey))
+                                    .font(MeeqatFonts.labelSmall())
+                                    .foregroundStyle(MeeqatColors.mutedIvory)
+                            }
+                            Spacer()
+                        }
+                        .padding(12)
+                        .meeqatCard(elevated: active, highlighted: active, radius: 14)
+                    }
+                    .buttonStyle(.plain)
+                }
+            }
+
+            VStack(alignment: .leading, spacing: 4) {
+                Text(store.t("alert_progress_title")).font(MeeqatFonts.titleMedium()).foregroundStyle(MeeqatColors.champagneGold)
+                Text(store.t("alert_progress_desc")).font(MeeqatFonts.labelSmall()).foregroundStyle(MeeqatColors.mutedIvory)
+            }
+            VStack(spacing: 8) {
+                ForEach(AlertProgressDisplay.allCases) { mode in
+                    let active = store.settings.alertProgressDisplay == mode
+                    Button {
+                        store.updateSettings { $0.alertProgressDisplay = mode }
+                    } label: {
+                        HStack(spacing: 10) {
+                            Image(systemName: active ? "largecircle.fill.circle" : "circle")
+                                .foregroundStyle(active ? MeeqatColors.champagneGold : MeeqatColors.mutedIvory)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(store.t(mode.labelKey))
+                                    .font(MeeqatFonts.titleMedium(14))
+                                    .foregroundStyle(active ? MeeqatColors.champagneGold : MeeqatColors.ivoryText)
+                                Text(store.t(mode.exampleKey))
                                     .font(MeeqatFonts.labelSmall())
                                     .foregroundStyle(MeeqatColors.mutedIvory)
                             }

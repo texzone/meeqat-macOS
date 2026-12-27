@@ -145,19 +145,22 @@ public struct BeforePrayerEndsEvent: Hashable, Sendable {
     public let fireAt: Date
     public let targetTime: Date
     public let minutesRemaining: Int
+    public let windowStart: Date?
 
     public init(
         target: BeforePrayerEndsTarget,
         prayerLocalDate: CalendarDate,
         fireAt: Date,
         targetTime: Date,
-        minutesRemaining: Int
+        minutesRemaining: Int,
+        windowStart: Date? = nil
     ) {
         self.target = target
         self.prayerLocalDate = prayerLocalDate
         self.fireAt = fireAt
         self.targetTime = targetTime
         self.minutesRemaining = minutesRemaining
+        self.windowStart = windowStart
     }
 
     public var identifier: String {
@@ -217,31 +220,39 @@ public enum BeforePrayerEndsScheduler {
             for target in BeforePrayerEndsTarget.allCases where config.isTargetEnabled(target) {
                 let targetTime: Date
                 let maxGapMinutes: Int?
+                let windowStart: Date?
 
                 switch target {
                 case .fajr:
                     targetTime = dayTimes.fajr
                     maxGapMinutes = nil
+                    windowStart = nil
                 case .sunrise:
                     targetTime = dayTimes.sunrise
                     maxGapMinutes = Int(dayTimes.sunrise.timeIntervalSince(dayTimes.fajr) / 60.0)
+                    windowStart = dayTimes.fajr
                 case .dhuhr:
                     targetTime = dayTimes.dhuhr
                     maxGapMinutes = Int(dayTimes.dhuhr.timeIntervalSince(dayTimes.sunrise) / 60.0)
+                    windowStart = nil
                 case .asr:
                     targetTime = dayTimes.asr
                     maxGapMinutes = Int(dayTimes.asr.timeIntervalSince(dayTimes.dhuhr) / 60.0)
+                    windowStart = dayTimes.dhuhr
                 case .maghrib:
                     targetTime = dayTimes.maghrib
                     maxGapMinutes = Int(dayTimes.maghrib.timeIntervalSince(dayTimes.asr) / 60.0)
+                    windowStart = dayTimes.asr
                 case .isha:
                     targetTime = dayTimes.isha
                     maxGapMinutes = Int(dayTimes.isha.timeIntervalSince(dayTimes.maghrib) / 60.0)
+                    windowStart = dayTimes.maghrib
                 case .midnight:
                     targetTime = dayTimes.middleOfTheNight
                     maxGapMinutes = targetTime > dayTimes.isha
                         ? Int(targetTime.timeIntervalSince(dayTimes.isha) / 60.0)
                         : nil
+                    windowStart = targetTime > dayTimes.isha ? dayTimes.isha : nil
                 }
 
                 guard targetTime > now else { continue }
@@ -259,7 +270,8 @@ public enum BeforePrayerEndsScheduler {
                         prayerLocalDate: date,
                         fireAt: fireAt,
                         targetTime: targetTime,
-                        minutesRemaining: minutes
+                        minutesRemaining: minutes,
+                        windowStart: windowStart
                     ))
                 }
             }

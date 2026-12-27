@@ -471,9 +471,10 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
                 timeZone: settings.location.timeZone,
                 locale: locale
             )
-            let body = payload.ruleDescription.isEmpty
+            let statusText = payload.dynamicStatusText(at: nowMs, language: languageCode)
+            let body = statusText.isEmpty
                 ? tf("window_ends", endStr)
-                : "\(payload.ruleDescription) · \(tf("window_ends", endStr))"
+                : "\(statusText) · \(tf("window_ends", endStr))"
             postSystemNotification(
                 id: "alarm-popup-\(payload.occurrence.key)-\(nowMs)",
                 title: payload.prayerName,
@@ -546,12 +547,16 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
         let fireDate = now.addingTimeInterval(5)
         let schedule = PrayerSchedule(settings: settings, now: now)
         let prayer = schedule.active.currentPrayer == .qiyam ? .isha : schedule.active.currentPrayer
-        let spec = RepeatSpec.alarm(id: -1, start: fireDate, minutes: 0, end: fireDate.addingTimeInterval(3600))
+        let windowStart = fireDate.addingTimeInterval(-30 * 60)
+        let windowEnd = fireDate.addingTimeInterval(30 * 60)
+        let spec = RepeatSpec.alarm(id: -1, start: fireDate, minutes: 0, end: windowEnd, windowStart: windowStart)
         let payload = ActiveAlarmPayload(
             ruleId: -1,
             prayer: prayer,
             prayerName: prayerName(prayer),
             ruleDescription: t("test_alarm"),
+            customLabel: "",
+            progressDisplay: settings.alertProgressDisplay,
             sound: settings.alarmSound,
             playbackDuration: settings.alarmPlaybackDuration.forSound(settings.alarmSound),
             crescendo: false,
@@ -589,13 +594,14 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
         scheduledTimers.append(timer)
     }
 
-    public func playAthanNotification(prayer: PrayerType, sound: MeeqatSound, playback: AudioPlaybackDuration, repeatKey: String?) {
+    public func playAthanNotification(prayer: PrayerType, sound: MeeqatSound, playback: AudioPlaybackDuration, repeatKey: String?, customBody: String? = nil) {
         let name = prayerName(prayer)
         let timeStr = FormattingHelpers.formatTime(Date(), timeZone: settings.location.timeZone, locale: locale)
+        let body = customBody ?? tf("notif_athan_body", name, locationLabel(settings.location), timeStr)
         postSystemNotification(
             id: repeatKey ?? "athan-\(prayer.storageKey)-\(Int(Date().timeIntervalSince1970))",
             title: tf("notif_athan_title", name),
-            body: tf("notif_athan_body", name, locationLabel(settings.location), timeStr)
+            body: body
         )
         activeAthanRepeatKey = repeatKey
         isAthanPlaying = true
@@ -630,8 +636,8 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
         for occ in occurrences {
             let delay = occ.triggerAt.timeIntervalSince(now)
             guard delay > 0 && delay <= 86_400 else { continue }
-            let spec = RepeatSpec.alarm(id: occ.rule.id, start: occ.triggerAt, minutes: occ.rule.repeatMinutes, end: occ.windowEnd)
-            let payload = buildPayload(for: occ.rule, spec: spec)
+            let spec = RepeatSpec.alarm(id: occ.rule.id, start: occ.triggerAt, minutes: occ.rule.repeatMinutes, end: occ.windowEnd, windowStart: occ.windowStart)
+            let payload = buildPayload(for: occ.rule, spec: spec, isSnoozed: false)
             let timer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
                 Task { @MainActor in
                     self?.triggerAlarm(payload: payload)
@@ -648,7 +654,7 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
                 let parts = pending.key.split(separator: "/")
                 let ruleId = parts.count >= 2 ? Int64(parts[1]) ?? -1 : -1
                 if let rule = effective.first(where: { $0.id == ruleId }) {
-                    let payload = buildPayload(for: rule, spec: pending.spec)
+                    let payload = buildPayload(for: rule, spec: pending.spec, isSnoozed: pending.snoozed)
                     let dueMs = pending.dueMillis
                     let timer = Timer.scheduledTimer(withTimeInterval: delay, repeats: false) { [weak self] _ in
                         Task { @MainActor in
@@ -670,16 +676,28 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
                             let nowMs = Int64(Date().timeIntervalSince1970 * 1000)
                             if self.repeatManager.onDelivery(spec: spec, expectedDueMillis: dueMs, nowMillis: nowMs) {
                                 self.pendingRepeats = self.repeatManager.pendingRepeats
+                                let liveProgress = AlertProgressFormatter.formatWindow(
+                                    windowStartMillis: spec.windowStartMillis,
+                                    windowEndMillis: spec.endMillis,
+                                    nowMillis: nowMs,
+                                    display: self.settings.alertProgressDisplay,
+                                    language: self.languageCode
+                                )
                                 if cfg.athanSoundEnabled {
                                     self.playAthanNotification(
                                         prayer: prayer,
                                         sound: self.settings.notificationSoundFor(prayer),
                                         playback: self.settings.notificationPlaybackFor(prayer),
-                                        repeatKey: spec.key
+                                        repeatKey: spec.key,
+                                        customBody: liveProgress
                                     )
                                 } else {
                                     let name = self.prayerName(prayer)
-                                    self.postSystemNotification(id: spec.key, title: self.tf("notif_athan_title", name), body: self.locationLabel(self.settings.location))
+                                    self.postSystemNotification(
+                                        id: spec.key,
+                                        title: self.tf("notif_athan_title", name),
+                                        body: liveProgress ?? self.locationLabel(self.settings.location)
+                                    )
                                 }
                                 self.rescheduleAll()
                             }
@@ -778,7 +796,7 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
         scheduledTimers.append(midnightTimer)
     }
 
-    private func buildPayload(for rule: PrayerAlarmRule, spec: RepeatSpec) -> ActiveAlarmPayload {
+    private func buildPayload(for rule: PrayerAlarmRule, spec: RepeatSpec, isSnoozed: Bool = false) -> ActiveAlarmPayload {
         let sound = settings.alarmSoundFor(rule)
         let playback = settings.alarmPlaybackFor(rule)
         let desc = rule.label.isEmpty ? ruleDescription(rule) : "\(ruleDescription(rule)) · \(rule.label)"
@@ -787,6 +805,9 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
             prayer: rule.prayer,
             prayerName: prayerName(rule.prayer),
             ruleDescription: desc,
+            customLabel: rule.label,
+            progressDisplay: settings.alertProgressDisplay,
+            isSnoozed: isSnoozed,
             sound: sound,
             playbackDuration: playback,
             crescendo: rule.crescendo,
@@ -1412,7 +1433,19 @@ public final class MeeqatStore: NSObject, ObservableObject, CLLocationManagerDel
             targetName = prayerName(incoming)
             title = tf("bpe_notif_incoming_title", targetName, event.minutesRemaining)
         }
-        let body = tf("bpe_notif_body", event.minutesRemaining, targetName, locName, timeStr)
+        let body: String
+        if let winStart = event.windowStart,
+           let progress = AlertProgressFormatter.formatWindow(
+               windowStartMillis: Int64((winStart.timeIntervalSince1970 * 1000.0).rounded()),
+               windowEndMillis: Int64((event.targetTime.timeIntervalSince1970 * 1000.0).rounded()),
+               nowMillis: Int64((event.fireAt.timeIntervalSince1970 * 1000.0).rounded()),
+               display: settings.alertProgressDisplay,
+               language: languageCode
+           ) {
+            body = "\(progress) · \(locName) [\(timeStr)]"
+        } else {
+            body = tf("bpe_notif_body", event.minutesRemaining, targetName, locName, timeStr)
+        }
         return (title, body)
     }
 

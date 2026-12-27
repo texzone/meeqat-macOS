@@ -152,4 +152,112 @@ struct BeforePrayerEndsTests {
         #expect(both.settings.beforePrayerEnds == customBpe)
         #expect(both.settings.alarmDeliveryMode == .popupNotification)
     }
+
+    @Test func dynamicAlertProgressUpdatesOverTimeFormatsAllThreeModesAndSyncsViaTlv13() throws {
+        // 58-minute window: 29 min elapsed = 50% elapsed, 29 minutes remaining
+        let winStart: Int64 = 1_800_000_000_000
+        let winEnd: Int64 = winStart + 58 * 60_000
+        let atHalf = winStart + 29 * 60_000
+        let atLater = winStart + 39 * 60_000 // 10 min later -> 67% elapsed, 19 minutes remaining
+
+        #expect(
+            AlertProgressFormatter.formatWindow(windowStartMillis: winStart, windowEndMillis: winEnd, nowMillis: atHalf, display: .percentElapsed, language: "en")
+                == "50% elapsed"
+        )
+        #expect(
+            AlertProgressFormatter.formatWindow(windowStartMillis: winStart, windowEndMillis: winEnd, nowMillis: atHalf, display: .timeRemaining, language: "en")
+                == "29 minutes remaining"
+        )
+        #expect(
+            AlertProgressFormatter.formatWindow(windowStartMillis: winStart, windowEndMillis: winEnd, nowMillis: atHalf, display: .both, language: "en")
+                == "50% elapsed, 29 minutes remaining"
+        )
+
+        // Verify ActiveAlarmPayload updates dynamically instead of staying stuck on static "50% elapsed"
+        let spec = RepeatSpec(key: "alarm/1/\(atHalf)", minutes: 10, endMillis: winEnd, windowStartMillis: winStart)
+        let payload = ActiveAlarmPayload(
+            ruleId: 1,
+            prayer: .dhuhr,
+            prayerName: "Dhuhr",
+            ruleDescription: "50% elapsed",
+            customLabel: "",
+            progressDisplay: .both,
+            isSnoozed: false,
+            sound: .fajrHorizon,
+            playbackDuration: .defaultDuration,
+            crescendo: true,
+            snoozeMinutes: 5,
+            snoozeOptions: SnoozeOptions(),
+            background: .prayer,
+            alarmSky: nil,
+            alarmPhotoPath: nil,
+            todayTheme: .lakeside,
+            dynamicSkyTheme: true,
+            customAudioFilePath: nil,
+            occurrence: spec
+        )
+        #expect(payload.dynamicStatusText(at: atHalf, language: "en") == "50% elapsed, 29 minutes remaining")
+        #expect(payload.dynamicStatusText(at: atLater, language: "en") == "67% elapsed, 19 minutes remaining")
+
+        // Before prayer start falls back cleanly to ruleDescription (e.g. "-15 min before start")
+        #expect(payload.dynamicStatusText(at: winStart - 5 * 60_000, language: "en") == "50% elapsed")
+
+        // Custom label and snoozed suffix are preserved alongside live progress
+        let labeledSnoozed = ActiveAlarmPayload(
+            ruleId: 1,
+            prayer: .dhuhr,
+            prayerName: "Dhuhr",
+            ruleDescription: "50% elapsed",
+            customLabel: "Pray before meeting",
+            progressDisplay: .timeRemaining,
+            isSnoozed: true,
+            sound: .fajrHorizon,
+            playbackDuration: .defaultDuration,
+            crescendo: true,
+            snoozeMinutes: 5,
+            snoozeOptions: SnoozeOptions(),
+            background: .prayer,
+            alarmSky: nil,
+            alarmPhotoPath: nil,
+            todayTheme: .lakeside,
+            dynamicSkyTheme: true,
+            customAudioFilePath: nil,
+            occurrence: spec
+        )
+        #expect(labeledSnoozed.dynamicStatusText(at: atLater, language: "en") == "Pray before meeting · 19 minutes remaining · Snoozed")
+
+        // Legacy AppSettings JSON without alertProgressDisplay defaults to .both
+        let legacyEncoded = try JSONEncoder().encode(AppSettings())
+        var legacyObj = try #require(try JSONSerialization.jsonObject(with: legacyEncoded) as? [String: Any])
+        legacyObj.removeValue(forKey: "alertProgressDisplay")
+        let decodedLegacy = try JSONDecoder().decode(AppSettings.self, from: try JSONSerialization.data(withJSONObject: legacyObj))
+        #expect(decodedLegacy.alertProgressDisplay == .both)
+
+        // Share codec TLV 0x13 round-trips non-default AlertProgressDisplay cleanly
+        for mode in [AlertProgressDisplay.percentElapsed, .timeRemaining] {
+            let code = try SettingsShareCodec.encode(
+                settings: AppSettings(alertProgressDisplay: mode),
+                alarmRules: [PrayerAlarmRule(id: 1, prayer: .fajr, enabled: true)],
+                alarmDefaults: AlarmDefaults(),
+                wallpaperStyle: WallpaperStyle(),
+                categories: [.alarms],
+                includeMacOSExtras: false
+            )
+            let bundle = try SettingsShareCodec.decode(code)
+            #expect(bundle.ignoredPlatformExtrasCount == 0)
+            #expect(bundle.alertProgressDisplay == mode)
+            let applied = SettingsShareCodec.apply(
+                bundle,
+                selectedCategories: [.alarms],
+                toSettings: AppSettings(),
+                currentAlarmRules: [],
+                currentAlarmDefaults: AlarmDefaults(),
+                currentWallpaperStyle: WallpaperStyle(),
+                hasLocalCustomAudio: false,
+                hasLocalAlarmPhoto: false,
+                hasLocalWallpaperPhoto: false
+            )
+            #expect(applied.settings.alertProgressDisplay == mode)
+        }
+    }
 }

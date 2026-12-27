@@ -255,6 +255,7 @@ public struct AppSettings: Hashable, Codable, Sendable {
     public var hijri: HijriConfig
     public var alarmsMasterEnabled: Bool
     public var alarmDeliveryMode: AlarmDeliveryMode
+    public var alertProgressDisplay: AlertProgressDisplay
     public var beforePrayerEnds: BeforePrayerEndsConfig
     public var alarmBackground: AlarmBackground
     public var alarmSky: String?
@@ -299,6 +300,7 @@ public struct AppSettings: Hashable, Codable, Sendable {
         hijri: HijriConfig = HijriConfig(),
         alarmsMasterEnabled: Bool = true,
         alarmDeliveryMode: AlarmDeliveryMode = .fullScreenAlarm,
+        alertProgressDisplay: AlertProgressDisplay = .both,
         beforePrayerEnds: BeforePrayerEndsConfig = BeforePrayerEndsConfig(),
         alarmBackground: AlarmBackground = .prayer,
         alarmSky: String? = nil,
@@ -343,6 +345,7 @@ public struct AppSettings: Hashable, Codable, Sendable {
         self.hijri = hijri
         self.alarmsMasterEnabled = alarmsMasterEnabled
         self.alarmDeliveryMode = alarmDeliveryMode
+        self.alertProgressDisplay = alertProgressDisplay
         self.beforePrayerEnds = beforePrayerEnds
         self.alarmBackground = alarmBackground
         self.alarmSky = alarmSky
@@ -390,6 +393,7 @@ public struct AppSettings: Hashable, Codable, Sendable {
         self.hijri = try c.decodeIfPresent(HijriConfig.self, forKey: .hijri) ?? def.hijri
         self.alarmsMasterEnabled = try c.decodeIfPresent(Bool.self, forKey: .alarmsMasterEnabled) ?? def.alarmsMasterEnabled
         self.alarmDeliveryMode = try c.decodeIfPresent(AlarmDeliveryMode.self, forKey: .alarmDeliveryMode) ?? def.alarmDeliveryMode
+        self.alertProgressDisplay = try c.decodeIfPresent(AlertProgressDisplay.self, forKey: .alertProgressDisplay) ?? def.alertProgressDisplay
         self.beforePrayerEnds = try c.decodeIfPresent(BeforePrayerEndsConfig.self, forKey: .beforePrayerEnds) ?? def.beforePrayerEnds
         self.alarmBackground = try c.decodeIfPresent(AlarmBackground.self, forKey: .alarmBackground) ?? def.alarmBackground
         self.alarmSky = try c.decodeIfPresent(String.self, forKey: .alarmSky)
